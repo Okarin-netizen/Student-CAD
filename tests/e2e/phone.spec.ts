@@ -116,3 +116,11 @@ test("トップページが横にはみ出さない", async ({ page }) => {
   expect(w).toBeLessThanOrEqual(vp.width);
   await expectInsideViewport(page, page.getByTestId("top-open"));
 });
+
+// 上の帯の「トップ」(2026-12-02)は、スマホでも画面の中にあり、押すとトップページへもどる
+test("上の帯の「トップ」でトップページへもどれる", async ({ page }) => {
+  const goTop = page.getByTestId("go-top");
+  await expectInsideViewport(page, goTop);
+  await goTop.tap();
+  await expect(page.getByTestId("top-page")).toBeVisible();
+});

@@ -360,6 +360,15 @@ export function App() {
           </>
         ) : (
           <>
+            {/*
+              トップページへもどるボタン(2026-12-02)。前は「ファイル」の中にしかなく、見つけられなかった。
+              いちばん左(どの画面でもアプリの左上が「入口へもどる」場所)に置く。
+              作品はこの端末に自動で保存されていて、トップページの「つづきから」でそのまま続けられるので、確かめずにもどる。
+              立体にする作業などのとちゅうは、作業が半分のまま残らないよう「ファイル」と同じく押せなくする。
+            */}
+            <button type="button" className="go-top" onClick={() => setAtTop(true)} disabled={mode !== "model"} aria-label="トップページへ" data-testid="go-top">
+              <Icon name="home" /> <span className="btn-label">トップ</span>
+            </button>
             <input
               key={s.doc.name}
               className="doc-name"
