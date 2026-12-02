@@ -63,6 +63,29 @@ test("作業画面の「ファイル」からトップページにもどり、�
   await expect(page.getByTestId("feature-tree").locator("li")).toHaveCount(0);
 });
 
+// 2026-12-02 「タイトルに戻るボタンがない」で、上の帯の左に「トップ」のボタンを置いた
+test("上の帯の「トップ」でトップページにもどり、「つづきから」で同じ作品にもどれる", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("top-template-nameplate").click();
+  await expect(page.getByTestId("feature-tree").locator("li")).toHaveCount(2);
+
+  const goTop = page.getByTestId("go-top");
+  await expect(goTop).toBeEnabled();
+  await goTop.click();
+  // 確かめの画面は出さずに、すぐもどる(作品は自動で保存されている)
+  await expect(page.getByTestId("top-page")).toBeVisible();
+  await expect(page.getByTestId("top-continue")).toContainText("名札");
+
+  await page.getByTestId("top-continue").click();
+  await expect(page.getByTestId("top-page")).toHaveCount(0);
+  await expect(page.getByTestId("feature-tree").locator("li")).toHaveCount(2);
+
+  // 絵をかいている間は、上の帯が「やめる」「かけた!」になるので出ない
+  await page.getByTestId("new-sketch").click();
+  await page.getByTestId("plane-top").click();
+  await expect(page.getByTestId("go-top")).toHaveCount(0);
+});
+
 test("トップページの「ファイルをひらく」で作品ファイルを開ける", async ({ page }) => {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
