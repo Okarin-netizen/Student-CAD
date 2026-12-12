@@ -6,6 +6,7 @@
 // - つづきから: この端末に保存してある作品を開く(いちばん多い使い方なので、いちばん大きく・みどりに)
 // - 新しく作る: 白紙か、課題のひな形をえらぶ(前の「ファイル」→「新しく」と同じひな形)
 // - ファイルをひらく: 作品ファイル・先生の課題ファイルを開く
+// - 2Dの図面をかく: 用紙に自由に図面をかく 2D製図の画面(2026-12-12)
 // - せつめい書(PDF)・このアプリについて
 //
 // 作業画面(App)は このページのうしろで先に準備を始めておく(計算部品の読みこみに数秒かかるため)。
@@ -38,9 +39,13 @@ interface Props {
   onAbout: () => void;
   /** 先生用: 提出をまとめる(2026-12-12) */
   onSummary: () => void;
+  /** 2D製図の画面を開く(2026-12-12) */
+  onDraft: () => void;
+  /** この端末に保存してある 2D の図面の名前(なければ null) */
+  savedDraft: string | null;
 }
 
-export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSummary }: Props) {
+export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSummary, onDraft, savedDraft }: Props) {
   // みどりのボタンは1画面に1つだけ: 作品があれば「つづきから」、なければ「白紙」
   const hasWork = saved.kind === "some";
   // 保存した作品を読みこんでいる間は、新しく作る・ひらくを押せなくする。
@@ -52,7 +57,7 @@ export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSumma
         <h1>
           <Icon name="cube" size={36} stroke={1.5} /> {APP_NAME}
         </h1>
-        <p>立体を作って、図面にする CAD</p>
+        <p>立体を作る・図面をかく CAD</p>
       </header>
 
       <div className="top-body">
@@ -63,6 +68,14 @@ export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSumma
             <span className="top-big-text">
               <strong>ファイルをひらく</strong>
               <small>保存した作品や、先生の課題ファイル</small>
+            </span>
+          </button>
+          {/* 2D製図(2026-12-12): 用紙に線・円・文字で図面をかく。3D の作品とは別に保存される */}
+          <button type="button" className="top-big" onClick={onDraft} disabled={loading} data-testid="top-draft">
+            <Icon name="draft" size={28} />
+            <span className="top-big-text">
+              <strong>2Dの図面をかく</strong>
+              <small>{savedDraft ? `つづき:「${savedDraft}」` : "用紙に 線・円・文字で 図面をかく"}</small>
             </span>
           </button>
           <HowTo />
