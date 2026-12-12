@@ -24,7 +24,7 @@ async function tapViewer(page: Page, fx: number, fy: number) {
   await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
 }
 
-test("はかる: 面をタップすると面積、かど2つで長さが出て、3つ目ではかり直す", async ({ page }, info) => {
+test("はかる: 面をタップすると面積、面を2つで角度が出て、3つ目ではかり直す", async ({ page }, info) => {
   // タップする場所は、iPad 横向きの はじめの向きで立体がうつる所にあわせてある
   test.skip(info.project.name !== "ipad-landscape", "立体の画面の位置が端末でちがうため");
   await openHoleBlock(page);
@@ -36,14 +36,14 @@ test("はかる: 面をタップすると面積、かど2つで長さが出て�
   await expect(result).toContainText("面の面積 1,200 mm²");
   await page.getByTestId("measure-clear").click();
   await expect(result).toBeHidden();
-  // 上の面の手前の辺の、左と右の かど(はば 40mm)。
-  // 2つ目は3つの面が集まる かどにして、立体のふち(外がわの線)の上をタップしないようにする。
-  // ふちの上だと、CI と手元のわずかな画面のちがいで立体の外にあたることがあった(2026-12-12)
-  await tapViewer(page, 0.443, 0.356);
-  await expect(result).toContainText("1つ目: かど");
-  await tapViewer(page, 0.75, 0.542);
-  await expect(result).toContainText("長さ 40 mm");
-  await expect(result).toContainText("1つ目: かど ・ 2つ目: かど");
+  // 前の面と右の面のまん中あたり(2つの平らな面)。2つ目のタップで長さと、2つの面の角度が出る。
+  // 立体のふち(外がわの線)の上はタップしない。CI と手元のわずかな画面のちがいで、ふちの上だと
+  // 立体の外にあたることがあった(2026-12-12)。かど・辺へのすいつきは unit/meshCheck などで確かめる
+  await tapViewer(page, 0.6, 0.65);
+  await expect(result).toContainText("1つ目: 面の上");
+  await tapViewer(page, 0.82, 0.66);
+  await expect(result).toContainText("2つの面の角度 90°");
+  await expect(result).toContainText("1つ目: 面の上 ・ 2つ目: 面の上");
   // 3つ目は、はかり直し
   await tapViewer(page, 0.6, 0.65);
   await expect(result).toContainText("面の面積");

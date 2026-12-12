@@ -92,3 +92,38 @@ describe("3Dプリント前の点検", () => {
     expect(c2.thinnest).toBe(10);
   });
 });
+
+// はかるで、タップした所を かど → 辺 → 面 の順にすいつける(app/viewerInspect.ts)。
+// e2e では立体のふちの上をタップすると CI で立体の外にあたることがあるので、ここで確かめる(2026-12-12)
+describe("snapMeasurePoint", () => {
+  it("かどの近くは かど、辺の近くは辺、面のまん中は面の上", async () => {
+    const THREE = await import("three");
+    const { snapMeasurePoint } = await import("../../src/app/viewerInspect");
+    const mesh = meshBody(makeBox([0, 0, 0], [40, 40, 30]));
+    const rect = { width: 800, height: 600 };
+    const camera = new THREE.PerspectiveCamera(40, rect.width / rect.height, 1, 2000);
+    camera.position.set(120, -150, 110);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(20, 20, 15);
+    camera.updateMatrixWorld();
+    const toScreen = (x: number, y: number, z: number) => {
+      const p = new THREE.Vector3(x, y, z).project(camera);
+      return new THREE.Vector2(((p.x + 1) / 2) * rect.width, ((1 - p.y) / 2) * rect.height);
+    };
+    const snap = (tap: InstanceType<typeof THREE.Vector2>, hit: [number, number, number]) => {
+      const h = new THREE.Vector3(...hit);
+      return snapMeasurePoint(mesh, camera, rect, tap, h, h.distanceTo(camera.position));
+    };
+    // 手前の上の かど(40, 0, 30)から 3px ずれた所
+    const c = snap(toScreen(40, 0, 30).add(new THREE.Vector2(3, 2)), [39.5, 0, 29.5]);
+    expect(c.snap).toBe("corner");
+    expect(c.point.map((v) => Math.round(v))).toEqual([40, 0, 30]);
+    // 手前の上の辺のまん中(20, 0, 30)の近く
+    const e = snap(toScreen(20, 0, 30).add(new THREE.Vector2(0, 3)), [20, 0, 29.5]);
+    expect(e.snap).toBe("edge");
+    expect(Math.round(e.point[2])).toBe(30);
+    // 前の面のまん中
+    const f = snap(toScreen(20, 0, 15), [20, 0, 15]);
+    expect(f.snap).toBe("face");
+  });
+});
