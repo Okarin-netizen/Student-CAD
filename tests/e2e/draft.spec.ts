@@ -338,3 +338,38 @@ test("DXF をひらける(書き出した DXF を読みもどす)", async ({ pag
   await expect(canvas).toHaveAttribute("data-shapes", "1");
   await expect(page.getByTestId("draft-app").locator(".doc-name")).toHaveValue("読みこみ");
 });
+
+test("かき始めの点を「もどす」「やめる」Esc で取り消せる(2026-12-12 不具合報告)", async ({ page }) => {
+  const { canvas, tap } = await openDraft(page);
+  const pendingDots = canvas.locator("circle.sk-pending");
+  // まだ何もかいていなくても、始めの点を置くと「もどす」が押せる
+  await page.getByTestId("draft-tool-line").click();
+  await tap(300, 200);
+  await expect(pendingDots).toHaveCount(1);
+  await expect(page.getByTestId("draft-undo")).toBeEnabled();
+  await page.getByTestId("draft-undo").click();
+  await expect(pendingDots).toHaveCount(0);
+  await expect(canvas).toHaveAttribute("data-shapes", "0");
+  await expect(page.getByTestId("draft-undo")).toBeDisabled();
+
+  // 線でも「やめる」が出る。続けてかいた線は のこる
+  await tap(300, 200);
+  await tap(500, 200);
+  await expect(canvas).toHaveAttribute("data-shapes", "1");
+  await page.getByTestId("draft-pending-cancel").click();
+  await expect(pendingDots).toHaveCount(0);
+  await expect(canvas).toHaveAttribute("data-shapes", "1");
+
+  // 円弧は点を1つずつもどせる。Esc でも やめられる
+  await page.getByTestId("draft-tool-arc").click();
+  await tap(300, 300);
+  await tap(400, 300);
+  await expect(pendingDots).toHaveCount(2);
+  await page.keyboard.press("Control+z");
+  await expect(pendingDots).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(pendingDots).toHaveCount(0);
+  // とちゅうの点がないときの「もどす」は、これまでどおり かいた線をもどす
+  await page.getByTestId("draft-undo").click();
+  await expect(canvas).toHaveAttribute("data-shapes", "0");
+});
