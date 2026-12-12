@@ -25,6 +25,7 @@ import {
   type ShellFeature,
   type SweepFeature,
   type LookId,
+  type Underlay,
   type WorkMemo,
 } from "../doc/types";
 import { findProfiles } from "../sketch/profiles";
@@ -258,6 +259,12 @@ export function editSketch(next: SketchData, recordFrom?: SketchData) {
 export function previewSketch(next: SketchData) {
   if (!state.draftSketch) return;
   setState({ draftSketch: { ...state.draftSketch, ...next } });
+}
+
+/** 下絵を置く・変える・消す(2026-12-12)。形は変わらないので、絵の「もどす」には積まない */
+export function setUnderlay(underlay: Underlay | undefined) {
+  if (!state.draftSketch) return;
+  setState({ draftSketch: { ...state.draftSketch, underlay } });
 }
 
 export function finishSketch(): SketchFeature | null {

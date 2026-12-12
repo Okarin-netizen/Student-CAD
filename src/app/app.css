@@ -1824,6 +1824,29 @@ button.danger:disabled {
   border-color: var(--accent);
 }
 
+/* 下絵(2026-12-12) */
+.underlay-dialog {
+  width: min(440px, calc(100vw - 24px));
+}
+
+.underlay-pos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.underlay-dialog .stepper input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font: inherit;
+}
+
+/* 下絵を置いているときは、ボタンに しるし(下の線) */
+.tool.has-underlay {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
 /* 新しく始める(ひな形) */
 .new-dialog {
   width: min(640px, calc(100vw - 32px));

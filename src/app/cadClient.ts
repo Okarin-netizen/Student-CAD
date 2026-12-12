@@ -43,7 +43,7 @@ export class CadClient {
         const doc = this.pending;
         this.pending = null;
         try {
-          const r = await this.api.rebuild(doc);
+          const r = await this.api.rebuild(withoutUnderlays(doc));
           if (!this.pending) this.onResult(r, doc);
         } catch (err) {
           // Worker の中で思わぬエラーが出ても、次の計算は続ける(ここで止まると、形が二度と更新されなくなる)
@@ -76,4 +76,12 @@ export class CadClient {
   terminate() {
     this.worker.terminate();
   }
+}
+
+/**
+ * 下絵(写真)をのぞいた設計図。下絵は形の計算に使わないので、大きな画像を Worker に毎回送らないようにする(2026-12-12)
+ */
+export function withoutUnderlays(doc: CadDocument): CadDocument {
+  if (!doc.features.some((f) => f.type === "sketch" && f.underlay)) return doc;
+  return { ...doc, features: doc.features.map((f) => (f.type === "sketch" && f.underlay ? { ...f, underlay: undefined } : f)) };
 }

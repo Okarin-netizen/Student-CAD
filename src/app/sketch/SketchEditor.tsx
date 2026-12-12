@@ -14,8 +14,10 @@ import {
   type SketchConstraint,
   type SketchEntity,
   type SketchFeature,
+  type Underlay,
   type Vec2,
 } from "../../doc/types";
+import { UnderlayDialog } from "./UnderlayDialog";
 import {
   addArc,
   addCircle,
@@ -60,6 +62,8 @@ interface Props {
   onMessage: (text: string, kind?: "info" | "error") => void;
   /** 寸法に使える変数 */
   variables?: PadVariable[];
+  /** 下絵を置く・変える・消す(2026-12-12)。ないときは下絵のボタンを出さない */
+  onUnderlay?: (u: Underlay | undefined) => void;
 }
 
 type Hit =
@@ -101,7 +105,9 @@ const MOVE_PX = 6;
 /** きまりの記号(水平・垂直など)の大きさと、線からのはなれ方(px)。指でさわれる大きさにする(2026-11-10) */
 const GLYPH_SIZE = 28;
 const GLYPH_GAP = 24;
-export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, onMessage, variables = [] }: Props) {
+export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, onMessage, variables = [], onUnderlay }: Props) {
+  /** 下絵の画面を出しているか */
+  const [underlayOpen, setUnderlayOpen] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   const [vp, setVp] = useState<Viewport>({ cx: 30, cy: 20, scale: 6, width: 800, height: 600 });
   // かいてある絵をなおすときは「えらぶ」から始める(寸法を直したり点を動かしたりすることが多いため。
@@ -952,6 +958,20 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
             {t.label}
           </button>
         ))}
+        {onUnderlay && (
+          <button
+            type="button"
+            className={sketch.underlay ? "tool has-underlay" : "tool"}
+            data-testid="sketch-underlay"
+            data-tip="紙にかいた構想図などの写真を、うしろにうすく出して、なぞってかけます"
+            onClick={() => setUnderlayOpen(true)}
+          >
+            <span className="tool-icon" aria-hidden>
+              <Icon name="image" size={22} />
+            </span>
+            下絵
+          </button>
+        )}
         {tool === "polygon" && (
           <div className="sides">
             <button type="button" aria-label="角を減らす" onClick={() => setSides((n) => Math.max(3, n - 1))}>
@@ -990,6 +1010,21 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
             setVp({ ...nv, cx: vp.cx + anchor[0] - now[0], cy: vp.cy + anchor[1] - now[1] });
           }}
         >
+          {/* 下絵(写真)。いちばん うしろに うすく出す(方眼は その上に見える) */}
+          {sketch.underlay && (
+            <image
+              href={sketch.underlay.image}
+              x={S([sketch.underlay.x - sketch.underlay.width / 2, 0])[0]}
+              y={S([0, sketch.underlay.y + (sketch.underlay.width * sketch.underlay.aspect) / 2])[1]}
+              width={sketch.underlay.width * vp.scale}
+              height={sketch.underlay.width * sketch.underlay.aspect * vp.scale}
+              opacity={sketch.underlay.opacity}
+              preserveAspectRatio="none"
+              pointerEvents="none"
+              data-testid="sketch-underlay-image"
+            />
+          )}
+
           {gridLines.map((g, i) => (
             <line key={i} {...g} className={g.major ? "sk-grid major" : "sk-grid"} />
           ))}
@@ -1208,6 +1243,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
         </div>
       )}
 
+      {underlayOpen && onUnderlay && <UnderlayDialog underlay={sketch.underlay} onChange={onUnderlay} onMessage={onMessage} onClose={() => setUnderlayOpen(false)} />}
       {textDialog && <TextDialog title={textDialog.title} initialText={textDialog.text} initialSize={textDialog.size} onSubmit={textDialog.submit} onCancel={() => setTextDialog(null)} />}
       {numpad && <NumberPad title={numpad.title} unit={numpad.unit} initial={numpad.initial} initialExpr={numpad.initialExpr} variables={variables} allowZero={numpad.allowZero} onSubmit={numpad.submit} onCancel={() => { setNumpad(null); setDimPick([]); }} />}
     </div>

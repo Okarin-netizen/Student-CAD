@@ -27,6 +27,7 @@ import {
   finishSketch,
   previewDoc,
   previewSketch,
+  setUnderlay,
   redo,
   renameDoc,
   replaceDoc,
@@ -516,6 +517,7 @@ export function App() {
               onPreview={previewSketch}
               onMessage={(text, kind) => toast(text, kind)}
               variables={padVariables}
+              onUnderlay={setUnderlay}
             />
           )}
           {mode === "sketch" && !gcs && <p className="loading">準備しています…</p>}
