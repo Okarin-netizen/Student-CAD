@@ -63,7 +63,10 @@ export type IconName =
   | "prev"
   | "next"
   | "ar"
-  | "home";
+  | "home"
+  | "erase"
+  | "fit"
+  | "draft";
 
 const PATHS: Record<IconName, string> = {
   sketch: "M3 21h4L19 9l-4-4L3 17z M13 7l4 4",
@@ -125,6 +128,10 @@ const PATHS: Record<IconName, string> = {
   // AR: 四すみのかぎ(カメラのわく)の中に立体。2026-11-20
   // トップページへ: 家。2026-11-25
   home: "M3 11l9-7 9 7 M5 9.5V20h14V9.5 M10 20v-6h4v6",
+  // 2D製図(2026-12-12): けしゴム・用紙ぜんたい・三角定規
+  erase: "M8 20h12 M4 15l9-9 6 6-8 8H8z M9 10l6 6",
+  fit: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8 8h8v8H8z",
+  draft: "M4 20V4l16 16z M8 16v-4l4 4z M4 8h2 M4 12h2",
   ar: "M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M12 7l5 2.8v5.4L12 18l-5-2.8V9.8z M12 12.6l5-2.8 M12 12.6V18 M12 12.6L7 9.8",
 };
 

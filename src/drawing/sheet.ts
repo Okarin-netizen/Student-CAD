@@ -652,8 +652,8 @@ const DXF_LAYERS: Record<LineStyle, { name: string; ltype: string; color: number
   arrow: { name: "DIMENSION", ltype: "CONTINUOUS", color: 3 },
 };
 
-/** 日本語は R12 の決まりで \U+XXXX と書く */
-const dxfText = (s: string) => [...s].map((c) => (c.charCodeAt(0) < 128 ? c : `\\U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`)).join("");
+/** 日本語は R12 の決まりで \U+XXXX と書く(2D製図の DXF でも使う) */
+export const dxfText = (s: string) => [...s].map((c) => (c.charCodeAt(0) < 128 ? c : `\\U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`)).join("");
 
 export function linesToDXF(lines: SheetLine[], texts: SheetText[] = []): string {
   const o: (string | number)[] = [];

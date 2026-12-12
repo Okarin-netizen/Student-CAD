@@ -11,13 +11,17 @@ interface Props {
   initialSize: number;
   onSubmit: (text: string, size: number) => void;
   onCancel: () => void;
+  /** えらべる大きさ(mm)。2D製図では印刷した紙の上の大きさにするので、別の数をわたす(2026-12-12) */
+  sizes?: number[];
+  /** 大きさの下に出す説明(なければ 3Dプリンターの説明) */
+  note?: string;
 }
 
 /** よく使う文字の大きさ(mm)。名札なら 8〜10mm くらいが 3Dプリンターでもきれいに出る */
 const SIZES = [5, 8, 10, 15, 20, 30];
 
 /** 文字と大きさを入れるダイアログ。名前を入れるので、ここは端末のキーボードを使う */
-export function TextDialog({ title, initialText, initialSize, onSubmit, onCancel }: Props) {
+export function TextDialog({ title, initialText, initialSize, onSubmit, onCancel, sizes = SIZES, note }: Props) {
   const [text, setText] = useState(initialText);
   const [size, setSize] = useState(initialSize);
   useEscape(onCancel);
@@ -52,14 +56,14 @@ export function TextDialog({ title, initialText, initialSize, onSubmit, onCancel
         <div className="field">
           <span>大きさ(1文字の高さ)</span>
           <div className="segmented wrap" role="radiogroup">
-            {SIZES.map((s) => (
+            {sizes.map((s) => (
               <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? "active" : ""} onClick={() => setSize(s)} data-testid={`text-size-${s}`}>
                 {s} mm
               </button>
             ))}
           </div>
         </div>
-        <p className="muted">3Dプリンターで出すときは、5mm より大きくすると字がつぶれにくくなります。</p>
+        <p className="muted">{note ?? "3Dプリンターで出すときは、5mm より大きくすると字がつぶれにくくなります。"}</p>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>
             やめる

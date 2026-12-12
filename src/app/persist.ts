@@ -2,6 +2,7 @@
 // Copyright (c) 2026 技術科　岡田
 
 import type { CadDocument } from "../doc/types";
+import { isDraftDoc, type DraftDoc } from "../draft/types";
 
 // 作品は端末の中(IndexedDB)だけに自動保存する。アカウントもサーバーも使わない。
 const DB = "student-cad";
@@ -44,6 +45,37 @@ export async function saveDoc(doc: CadDocument): Promise<boolean> {
     });
   } catch (e) {
     console.warn("保存できませんでした", e);
+    return false;
+  }
+}
+
+// ---- 2D製図(2026-12-12 追加) ----
+// 3D の作品とは別のキーに、1つだけ自動保存する。3D の作品を開いても、2D の図面は消えない。
+const DRAFT_KEY = "draft";
+
+export async function loadDraft(): Promise<DraftDoc | null> {
+  try {
+    const db = await open();
+    return await new Promise((resolve) => {
+      const req = db.transaction(STORE).objectStore(STORE).get(DRAFT_KEY);
+      req.onsuccess = () => resolve(isDraftDoc(req.result) ? req.result : null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDraft(d: DraftDoc): Promise<boolean> {
+  try {
+    const db = await open();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(d, DRAFT_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
     return false;
   }
 }

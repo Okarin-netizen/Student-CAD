@@ -124,3 +124,23 @@ test("上の帯の「トップ」でトップページへもどれる", async ({
   await goTop.tap();
   await expect(page.getByTestId("top-page")).toBeVisible();
 });
+
+// 2D製図(2026-12-12): スマホでも はみ出さず、用紙が見えて、長方形をかける
+test("2D製図: はみ出さず、指で長方形をかける", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("top-draft").tap();
+  await page.getByTestId("draft-paper-ok").tap();
+  const vp = page.viewportSize()!;
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(vp.width);
+  await expectInsideViewport(page, page.getByTestId("draft-file-menu"));
+  await expectInsideViewport(page, page.getByTestId("draft-undo"));
+  const canvas = page.getByTestId("draft-canvas");
+  const box = (await canvas.boundingBox())!;
+  // かく所は画面の 3分の1 以上
+  expect(box.height * box.width).toBeGreaterThan((vp.width * vp.height) / 3);
+  await page.getByTestId("draft-tool-rect").tap();
+  await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height * 0.7);
+  await expect(canvas).toHaveAttribute("data-shapes", "4");
+});
