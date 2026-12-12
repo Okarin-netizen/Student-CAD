@@ -6,7 +6,7 @@ import type { DrawingKind, ProjectedView } from "../kernel/projection";
 import { KIND_LABELS, PAPER, TITLE_BLOCK, buildSheet, formatMm, laserDXF, sheetToDXF, sheetToSVG, type SheetSnap } from "../drawing/sheet";
 import { newId } from "../doc/ids";
 import type { CadClient } from "./cadClient";
-import { downloadFile } from "./persist";
+import { downloadFile, readDrawingMaterial, saveDrawingMaterial } from "./persist";
 import { setAuthor, setDrawingNotes, toast, useStore } from "./store";
 import { authorLabel, emptyAuthor, fileBaseName, isStudentId } from "./author";
 import { Icon } from "./Icon";
@@ -22,29 +22,11 @@ interface Props {
   onClose: () => void;
 }
 
-const MATERIAL_KEY = "student-cad:material";
-
 const KINDS: { kind: DrawingKind; label: string; hint: string }[] = [
   { kind: "thirdAngle", label: "第三角法", hint: "正面図・平面図・右側面図の3つで、形を正確に表します" },
   { kind: "isometric", label: "等角図", hint: "3本の軸を 120° ずつにして、立体の感じが分かるようにかきます" },
   { kind: "cabinet", label: "キャビネット図", hint: "正面はそのままの形で、奥行きを 45° に半分の長さでかきます" },
 ];
-
-function readSaved(key: string): string {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function saveLocal(key: string, v: string) {
-  try {
-    localStorage.setItem(key, v);
-  } catch {
-    // 保存できなくても、その場では使える
-  }
-}
 
 /** 表題欄の日付(例 "2026/11/05") */
 function today(): string {
@@ -58,7 +40,7 @@ export function DrawingView({ client, title, version, onClose }: Props) {
   const [hidden, setHidden] = useState(true);
   const [dims, setDims] = useState(true);
   const [withIso, setWithIso] = useState(true);
-  const [material, setMaterial] = useState(() => readSaved(MATERIAL_KEY));
+  const [material, setMaterial] = useState(readDrawingMaterial);
   /**
    * Worker がかいた図と、そのときの「図の種類・かくれ線」。
    * 図の種類を続けて切りかえると、新しい図がとどく前に前の種類の図で用紙を作ってしまい、
@@ -166,7 +148,7 @@ export function DrawingView({ client, title, version, onClose }: Props) {
 
   const saveMaterial = (v: string) => {
     setMaterial(v);
-    saveLocal(MATERIAL_KEY, v);
+    saveDrawingMaterial(v);
   };
 
   /** タップした所を用紙の座標(mm)にする。tol はタップの ずれをゆるす長さ(mm) */

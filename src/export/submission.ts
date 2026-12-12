@@ -11,12 +11,24 @@ import type { CadDocument, Feature } from "../doc/types";
 import { makeZip } from "./zip";
 import { escapeXml } from "../util/xml";
 import { safeFileName } from "../util/fileName";
+import { lookOf } from "../doc/looks";
 
 /** 提出する人。図面の表題欄と同じ「学籍番号・氏名」(2026-11-11 組・番号から変更) */
 export interface Student {
   /** 学籍番号(4けた。例 "2312") */
   studentId: string;
   name: string;
+}
+
+/**
+ * 提出 ZIP の中の作品ファイル(.scad.json)に足す「提出の記録」。
+ * measure・checks は 2026-12-12 から(それより前の ZIP にはない)
+ */
+export interface SubmissionRecord {
+  student: Student;
+  submittedAt: string;
+  measure?: Measure;
+  checks?: { label: string; ok: boolean }[];
 }
 
 export interface SubmissionInput {
@@ -52,9 +64,15 @@ export function makeSubmission(input: SubmissionInput): Uint8Array {
   const now = input.now ?? new Date();
   const enc = new TextEncoder();
   const base = safeName(doc.name || "作品");
-  const saved: CadDocument & { submission: { student: Student; submittedAt: string } } = {
+  const saved: CadDocument & { submission: SubmissionRecord } = {
     ...doc,
-    submission: { student, submittedAt: now.toISOString() },
+    submission: {
+      student,
+      submittedAt: now.toISOString(),
+      // 先生用の「提出をまとめる」で一覧にするため、大きさ・体積と条件の結果も入れる(2026-12-12)
+      measure: input.measure ?? undefined,
+      checks: input.checks.map((c) => ({ label: c.label, ok: c.ok })),
+    },
   };
   const files: { name: string; data: Uint8Array }[] = [
     { name: "提出カード.html", data: enc.encode(reportHTML(input, now)) },
@@ -135,6 +153,11 @@ export function reportHTML(input: SubmissionInput, now: Date): string {
     rows.push(["体積", `${fmt(measure.volume / 1000)} cm³`]);
   }
   rows.push(["作業の数", `${doc.features.length}`]);
+  // 材料と作品メモ(2026-12-12)
+  const material = lookOf(meta?.look).material;
+  if (material) rows.push(["材料", material]);
+  if (meta?.memo?.use) rows.push(["だれが・何に使う", meta.memo.use]);
+  if (meta?.memo?.ideas) rows.push(["工夫した点", meta.memo.ideas]);
 
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>提出カード ${escapeXml(student.name)} ${escapeXml(doc.name)}</title>
@@ -142,7 +165,7 @@ export function reportHTML(input: SubmissionInput, now: Date): string {
 <style>
 body{font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;margin:24px auto;max-width:720px;padding:0 16px;color:#1f2933;background:#fff}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-left:4px solid #2f6fdf;padding-left:8px}
-table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd2d9;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f0f4f8;width:9em;font-weight:600}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd2d9;padding:6px 8px;text-align:left;vertical-align:top;white-space:pre-wrap}th{background:#f0f4f8;width:9em;font-weight:600}
 .ok{color:#1a7f37}.ng{color:#b42318}.muted{color:#616e7c;font-size:13px}img{max-width:100%;border:1px solid #cbd2d9;border-radius:6px;background:#f5f7fa}
 ol{padding-left:1.6em}li{margin:2px 0}
 </style></head><body>

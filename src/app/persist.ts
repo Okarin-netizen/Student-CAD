@@ -104,6 +104,28 @@ export function isDoc(v: unknown): v is CadDocument {
   });
 }
 
+/**
+ * 図面の表題欄の「材料」。端末に覚えておき、次の図面でも使う。
+ * 2026-12-12 DrawingView から移した(「作品について」で材料をえらんだときも、ここに入れる)
+ */
+const MATERIAL_KEY = "student-cad:material";
+
+export function readDrawingMaterial(): string {
+  try {
+    return localStorage.getItem(MATERIAL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveDrawingMaterial(v: string) {
+  try {
+    localStorage.setItem(MATERIAL_KEY, v);
+  } catch {
+    // 保存できなくても、その場では使える
+  }
+}
+
 export function downloadFile(data: BlobPart, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");

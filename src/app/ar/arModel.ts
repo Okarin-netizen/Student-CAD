@@ -29,8 +29,9 @@ export interface ArSize {
  * - 大きさは実物大(1mm → 0.001m)
  * - 上向きは Y
  * - 底の真ん中が原点(0, 0, 0)
+ * color は立体の色。作品の材料(木・PLA の色)をえらんでいれば、その色にする(2026-12-12)
  */
-export function buildArObject(mesh: BodyMesh): THREE.Group {
+export function buildArObject(mesh: BodyMesh, color: number = AR_BODY_COLOR): THREE.Group {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute("position", new THREE.BufferAttribute(mesh.vertices.slice(), 3));
   geom.setAttribute("normal", new THREE.BufferAttribute(mesh.normals.slice(), 3));
@@ -46,7 +47,7 @@ export function buildArObject(mesh: BodyMesh): THREE.Group {
   const center = box.getCenter(new THREE.Vector3());
   geom.translate(-center.x, -box.min.y, -center.z);
 
-  const material = new THREE.MeshStandardMaterial({ color: AR_BODY_COLOR, roughness: 0.55, metalness: 0.05 });
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 });
   const body = new THREE.Mesh(geom, material);
   body.name = "作品";
 
