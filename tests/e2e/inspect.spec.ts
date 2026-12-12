@@ -36,10 +36,13 @@ test("はかる: 面をタップすると面積、かど2つで長さが出て�
   await expect(result).toContainText("面の面積 1,200 mm²");
   await page.getByTestId("measure-clear").click();
   await expect(result).toBeHidden();
-  // 左の手前の たての辺の上と下の かど(高さ 30mm)
+  // 上の面の手前の辺の、左と右の かど(はば 40mm)。
+  // 2つ目は3つの面が集まる かどにして、立体のふち(外がわの線)の上をタップしないようにする。
+  // ふちの上だと、CI と手元のわずかな画面のちがいで立体の外にあたることがあった(2026-12-12)
   await tapViewer(page, 0.443, 0.356);
-  await tapViewer(page, 0.478, 0.683);
-  await expect(result).toContainText("長さ 30 mm");
+  await expect(result).toContainText("1つ目: かど");
+  await tapViewer(page, 0.75, 0.542);
+  await expect(result).toContainText("長さ 40 mm");
   await expect(result).toContainText("1つ目: かど ・ 2つ目: かど");
   // 3つ目は、はかり直し
   await tapViewer(page, 0.6, 0.65);
