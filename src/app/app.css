@@ -1622,6 +1622,135 @@ button.danger:disabled {
   background-image: repeating-linear-gradient(170deg, transparent 0 3px, rgba(120, 72, 30, 0.35) 3px 4px) !important;
 }
 
+/* 先生用: 提出をまとめる(2026-12-12)。トップページと同じく画面いっぱいに出す */
+.summary-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.summary-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summary-empty {
+  max-width: 640px;
+  margin: 32px auto;
+  padding: 0 16px;
+  line-height: 1.8;
+}
+
+.summary-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 16px;
+}
+
+.summary-count {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.summary-table-wrap {
+  flex: 0 1 auto; /* 行が少ないときは、表の高さだけにする */
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+
+.summary-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.summary-table th,
+.summary-table td {
+  border-bottom: 1px solid var(--border-soft);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.summary-table th {
+  position: sticky;
+  top: 0;
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+
+.summary-table .nowrap {
+  white-space: nowrap;
+}
+
+.summary-table .ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.summary-table .block {
+  display: block;
+}
+
+.summary-memo {
+  min-width: 14em;
+  max-width: 24em;
+  white-space: pre-wrap;
+}
+
+/* 見た目の絵(タップで大きく)。押せる所は 56px 以上 */
+.summary-thumb {
+  padding: 0;
+  width: 72px;
+  height: 56px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.summary-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.summary-zoom {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.summary-zoom img {
+  width: 100%;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r);
+}
+
 /* 新しく始める(ひな形) */
 .new-dialog {
   width: min(640px, calc(100vw - 32px));

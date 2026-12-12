@@ -36,9 +36,11 @@ interface Props {
   onNew: (t: Template) => void;
   onOpenFile: () => void;
   onAbout: () => void;
+  /** 先生用: 提出をまとめる(2026-12-12) */
+  onSummary: () => void;
 }
 
-export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout }: Props) {
+export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSummary }: Props) {
   // みどりのボタンは1画面に1つだけ: 作品があれば「つづきから」、なければ「白紙」
   const hasWork = saved.kind === "some";
   // 保存した作品を読みこんでいる間は、新しく作る・ひらくを押せなくする。
@@ -84,6 +86,9 @@ export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout }: Props
         <a className="top-link" href={MANUAL_URL} target="_blank" rel="noreferrer" data-testid="top-manual">
           <Icon name="drawing" /> せつめい書(PDF)
         </a>
+        <button type="button" className="top-link" onClick={onSummary} data-testid="top-summary">
+          <Icon name="assignment" /> 提出をまとめる(先生用)
+        </button>
         <button type="button" className="top-link" onClick={onAbout} data-testid="top-about">
           <Icon name="help" /> このアプリについて
         </button>

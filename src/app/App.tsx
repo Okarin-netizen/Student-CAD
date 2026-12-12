@@ -62,6 +62,7 @@ import { ReplayBar } from "./ReplayBar";
 import { NewDialog } from "./NewDialog";
 import { AboutDialog } from "./AboutDialog";
 import { WorkInfoDialog } from "./WorkInfoDialog";
+import { SubmissionSummary } from "./SubmissionSummary";
 import { lookOf } from "../doc/looks";
 import { UpdateBanner } from "./UpdateBanner";
 import { TopPage, startsAtTop, type SavedWork } from "./TopPage";
@@ -90,7 +91,7 @@ export function App() {
   const savedDoc = useAutoSave(s, loaded);
   useUndoShortcuts();
   const [showVariables, setShowVariables] = useState(false);
-  const [dialog, setDialog] = useState<"new" | "assignment" | "submit" | "ar" | "about" | "workInfo" | null>(null);
+  const [dialog, setDialog] = useState<"new" | "assignment" | "submit" | "ar" | "about" | "workInfo" | "summary" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pro = s.proTerms;
   // トップページを出しているか(2026-11-25)。作業画面は うしろで準備を進めておく
@@ -276,6 +277,8 @@ export function App() {
     // 材料と見た目・作品メモ(2026-12-12)
     { id: "file-work-info", icon: "info", label: "作品について(材料・メモ)", run: () => setDialog("workInfo") },
     { id: "file-assignment", icon: "assignment", label: s.doc.assignment ? "課題をなおす(先生用)" : "課題を作る(先生用)", run: () => setDialog("assignment") },
+    // 生徒の提出 ZIP を一覧にする(2026-12-12)
+    { id: "file-summary", icon: "assignment", label: "提出をまとめる(先生用)", run: () => setDialog("summary") },
     // 専門用語の切りかえは、生徒がふだん使わないので「ファイル」の中に置く(2026-11-10)。説明は長押しで出る(tips.ts)
     {
       id: "pro-terms",
@@ -554,6 +557,7 @@ export function App() {
           onNew={newFromTop}
           onOpenFile={() => fileRef.current?.click()}
           onAbout={() => setDialog("about")}
+          onSummary={() => setDialog("summary")}
         />
       )}
 
@@ -568,6 +572,7 @@ export function App() {
       {dialog === "ar" && s.result?.mesh && <ArDialog mesh={s.result.mesh} onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} />}
       {dialog === "workInfo" && <WorkInfoDialog onClose={() => setDialog(null)} />}
+      {dialog === "summary" && <SubmissionSummary onClose={() => setDialog(null)} />}
 
       <UpdateBanner />
 
