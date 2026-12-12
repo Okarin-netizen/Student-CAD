@@ -21,6 +21,8 @@ import type {
 import { BASE_PLANES, resolvePlane, toWorld } from "../doc/planes";
 import { add3, cross3, dot3, normalize3, scale3 } from "../math/vec";
 import { pointPos, solveSketch } from "../sketch/solver";
+import { moveBody, primitiveShape } from "./primitives";
+import { primitiveError } from "../doc/primitive";
 import { arcThrough, findProfiles, type Loop, type Region } from "../sketch/profiles";
 
 export type FeatureStatus = { id: Id; ok: true; warning?: string } | { id: Id; ok: false; error: string };
@@ -126,6 +128,45 @@ export function rebuild(doc: CadDocument, gcs: GcsWrapper): RebuildOutput {
       const r = applyShell(body, f);
       if (r.ok) body = r.body;
       statuses.push(r.ok ? { id: f.id, ok: true } : { id: f.id, ok: false, error: r.error });
+      continue;
+    }
+
+    // 基本の立体(2026-12-12)
+    if (f.type === "primitive") {
+      const error = primitiveError(f);
+      if (error) {
+        statuses.push({ id: f.id, ok: false, error });
+        continue;
+      }
+      if (f.operation === "cut" && !body) {
+        statuses.push({ id: f.id, ok: false, error: "けずる立体がまだありません" });
+        continue;
+      }
+      try {
+        const tool: ToolShape = { shape: primitiveShape(f), operation: f.operation };
+        tools.set(f.id, tool);
+        body = combine(body, tool);
+        statuses.push({ id: f.id, ok: true });
+      } catch (err) {
+        console.warn(err);
+        statuses.push({ id: f.id, ok: false, error: "この形は作れませんでした。大きさを少し変えてみてください" });
+      }
+      continue;
+    }
+
+    // 立体ぜんぶを うごかす・回す(2026-12-12)
+    if (f.type === "move") {
+      if (!body) {
+        statuses.push({ id: f.id, ok: false, error: "うごかす立体がまだありません" });
+        continue;
+      }
+      try {
+        body = moveBody(body, f);
+        statuses.push({ id: f.id, ok: true });
+      } catch (err) {
+        console.warn(err);
+        statuses.push({ id: f.id, ok: false, error: "うごかせませんでした。数を少し変えてみてください" });
+      }
       continue;
     }
 

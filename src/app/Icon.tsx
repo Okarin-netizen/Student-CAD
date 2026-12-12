@@ -33,6 +33,9 @@ export type IconName =
   | "assignment"
   | "print"
   | "cube"
+  | "cylinder"
+  | "sphere"
+  | "cone"
   | "layers"
   | "check"
   | "alert"
@@ -108,6 +111,9 @@ const PATHS: Record<IconName, string> = {
   assignment: "M9 4h6v3H9z M7 5H5v16h14V5h-2 M8 12l2 2 4-4 M8 17h8",
   print: "M7 9V3h10v6 M7 17H4v-8h16v8h-3 M7 14h10v7H7z",
   cube: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5",
+  cylinder: "M5 6a7 3 0 1014 0a7 3 0 10-14 0 M5 6v12a7 3 0 0014 0V6",
+  sphere: "M3 12a9 9 0 1018 0a9 9 0 10-18 0 M3 12a9 3.5 0 0018 0",
+  cone: "M12 3L4 18a8 3 0 0016 0z",
   layers: "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5",
   check: "M5 12l5 5 9-10",
   alert: "M12 4l9 16H3z M12 10v4 M12 17h.01",

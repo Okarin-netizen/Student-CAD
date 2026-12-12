@@ -1715,6 +1715,45 @@ button.danger:disabled {
   flex: none;
 }
 
+/* 1321〜1440px(Chromebook の 1366 など): 「形をおく」を足して1段に入りきらなくなったので、
+   矢印をかくして すき間をつめ、1段のままにする(2段にすると、高さの低い Chromebook で 3D がせまくなる。2026-12-12) */
+@media (max-width: 1440px) {
+  .step-arrow {
+    display: none;
+  }
+
+  .stepbar {
+    gap: 8px;
+  }
+
+  .step {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 6px;
+  }
+}
+
+/* 基本の立体の「置く場所・回す」(ひらくと数の欄が出る) */
+.op-place summary {
+  min-height: var(--touch, 44px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.op-place summary small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.op-place[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 @media (max-width: 1320px) {
   /* ボタンが大きいので、はばが足りないときは2段にならべる(画面の外にはみ出さない) */
   .stepbar {

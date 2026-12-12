@@ -26,6 +26,9 @@ import {
   type SweepFeature,
   type LookId,
   type WorkMemo,
+  type PrimitiveFeature,
+  type PrimitiveShape,
+  type MoveFeature,
 } from "../doc/types";
 import { findProfiles } from "../sketch/profiles";
 import type { RebuildReply } from "../worker/cad.worker";
@@ -33,6 +36,7 @@ import type { SketchData } from "../sketch/edit";
 import { applyVariables, forgetName, renameInDoc } from "../doc/variables";
 import { dependents, usedSketchIds } from "../doc/links";
 import { screenWords } from "./terms";
+import { PRIMITIVE_LABELS, primitiveDefaults } from "../doc/primitive";
 
 export type Mode =
   | { kind: "model" }
@@ -47,10 +51,20 @@ export type Mode =
   | { kind: "replay"; step: number };
 
 /** スケッチ以外の作業 */
-export type OpFeature = ExtrudeFeature | RevolveFeature | FilletFeature | MirrorFeature | PatternFeature | LoftFeature | ShellFeature | SweepFeature;
+export type OpFeature =
+  | ExtrudeFeature
+  | RevolveFeature
+  | FilletFeature
+  | MirrorFeature
+  | PatternFeature
+  | LoftFeature
+  | ShellFeature
+  | SweepFeature
+  | PrimitiveFeature
+  | MoveFeature;
 
 /** ミラー・パターンで写せる作業(形を作った作業) */
-export const COPYABLE_TYPES = ["extrude", "revolve", "mirror", "pattern", "loft", "sweep"] as const;
+export const COPYABLE_TYPES = ["extrude", "revolve", "mirror", "pattern", "loft", "sweep", "primitive"] as const;
 export const isCopyable = (f: Feature) => (COPYABLE_TYPES as readonly string[]).includes(f.type);
 
 export interface State {
@@ -403,6 +417,31 @@ export function startRevolve(sketchId?: Id) {
 export function startFillet(kind: FilletFeature["kind"] = "fillet") {
   if (!requireBody()) return;
   startOp({ id: newId("fl"), type: "fillet", name: nextName(kind === "fillet" ? "丸め" : "面取り", names()), kind, radius: 2, edges: [] });
+}
+
+/**
+ * 基本の立体を置く(2026-12-12)。立体がまだないときは原点に、あるときは立体の上にのせる
+ * (重なって見えなくなるのをふせぐ。数はあとから変えられる)。
+ */
+export function startPrimitive(shape: PrimitiveShape) {
+  const top = state.result?.mesh ? topOfBody() : 0;
+  const base = primitiveDefaults(shape);
+  startOp({ ...base, id: newId("pr"), name: nextName(PRIMITIVE_LABELS[shape], names()), z: top, operation: "add" } as PrimitiveFeature);
+}
+
+/** 立体のいちばん上の高さ(三角形の頂点から求める) */
+function topOfBody(): number {
+  const pos = state.result?.mesh?.vertices;
+  if (!pos || pos.length < 3) return 0;
+  let top = -Infinity;
+  for (let i = 2; i < pos.length; i += 3) top = Math.max(top, pos[i]);
+  return Number.isFinite(top) ? Math.round(top * 100) / 100 : 0;
+}
+
+/** 立体ぜんぶを うごかす・回す(2026-12-12) */
+export function startMove() {
+  if (!requireBody()) return;
+  startOp({ id: newId("mv"), type: "move", name: nextName("うごかす", names()), dx: 0, dy: 0, dz: 0, axis: "z", angle: 0 } as MoveFeature);
 }
 
 /** 対称にする。ふつうは立体全体を、右の面(左右の真ん中)で写す */
