@@ -1847,6 +1847,123 @@ button.danger:disabled {
   box-shadow: inset 0 -3px 0 var(--accent);
 }
 
+/* 部品表と木取り図(2026-12-12)。提出をまとめると同じく画面いっぱい */
+.cutlist-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.cutlist-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) 1fr;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  overflow: auto;
+}
+
+.cutlist-form {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 12px;
+  overflow: auto;
+}
+
+.cutlist-form h3 {
+  margin: 4px 0 8px;
+}
+
+.cutlist-stock {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cutlist-stock label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 2px;
+}
+
+.cutlist-form input {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+
+.cutlist-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+
+.cutlist-table th {
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.cutlist-table td {
+  padding: 2px;
+}
+
+.cutlist-table td:first-child {
+  width: 26%;
+}
+
+/* 寸法の数字(4けたまで)が切れないように、数の欄は内側のすき間を小さくする */
+.cutlist-table input[type="number"] {
+  padding: 4px 2px;
+  min-width: 3.6em;
+  text-align: right;
+}
+
+.cutlist-table button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+.cutlist-preview {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 8px;
+  overflow: auto;
+}
+
+.cutlist-preview {
+  position: relative;
+}
+
+/* 図面と同じ .sheet-print(印刷のときだけ紙いっぱい)だが、画面ではふつうに ならべる */
+.cutlist-preview .sheet-print {
+  position: static;
+}
+
+.cutlist-preview .sheet-print svg {
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 820px) {
+  .cutlist-body {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 新しく始める(ひな形) */
 .new-dialog {
   width: min(640px, calc(100vw - 32px));

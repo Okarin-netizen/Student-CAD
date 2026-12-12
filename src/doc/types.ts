@@ -361,6 +361,8 @@ export interface DocMeta {
   look?: LookId;
   /** 作品メモ(2026-12-12 追加。提出カードにのせる) */
   memo?: WorkMemo;
+  /** 部品表と木取り図(2026-12-12 追加。木の作品のとき) */
+  cutList?: import("../drawing/cutList").CutList;
 }
 
 /** 材料と見た目の種類。色や材料名は doc/looks.ts */

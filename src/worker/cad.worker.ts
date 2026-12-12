@@ -9,7 +9,7 @@ import ocWasmUrl from "replicad-opencascadejs/wasm?url";
 import { loadFont, measureVolume, setOC, type Shape3D } from "replicad";
 import { make_gcs_wrapper, type GcsWrapper } from "@salusoft89/planegcs";
 import gcsWasmUrl from "@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url";
-import { TEXT_FONT, meshBody, rebuild, usesText, type BodyMesh, type FeatureStatus, type SketchDisplay } from "../kernel/rebuild";
+import { TEXT_FONT, meshBody, rebuild, usesText, type BoardPiece, type BodyMesh, type FeatureStatus, type SketchDisplay } from "../kernel/rebuild";
 import type { CadDocument } from "../doc/types";
 import type { Measure } from "../doc/assignment";
 import { projectViews, type DrawingKind, type ProjectedView } from "../kernel/projection";
@@ -21,6 +21,8 @@ export interface RebuildReply {
   sketches: SketchDisplay[];
   /** 立体の大きさと体積(課題の条件を確かめるのに使う)。立体がなければ null */
   measure: Measure | null;
+  /** 板(部品)の候補(部品表と木取り図で使う。2026-12-12) */
+  boards: BoardPiece[];
   ms: number;
 }
 
@@ -70,7 +72,7 @@ const api = {
     body = out.body;
     const mesh = out.body ? meshBody(out.body) : null;
     const measure = out.body ? measureBody(out.body) : null;
-    const reply: RebuildReply = { statuses: out.statuses, mesh, sketches: out.sketches, measure, ms: performance.now() - t0 };
+    const reply: RebuildReply = { statuses: out.statuses, mesh, sketches: out.sketches, measure, boards: out.boards, ms: performance.now() - t0 };
     const transfers: Transferable[] = out.sketches.map((s) => s.lines.buffer as ArrayBuffer);
     if (mesh) transfers.push(mesh.vertices.buffer, mesh.normals.buffer, mesh.triangles.buffer, mesh.edges.buffer);
     return Comlink.transfer(reply, transfers);

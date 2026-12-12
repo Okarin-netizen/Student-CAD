@@ -64,6 +64,7 @@ import { NewDialog } from "./NewDialog";
 import { AboutDialog } from "./AboutDialog";
 import { WorkInfoDialog } from "./WorkInfoDialog";
 import { SubmissionSummary } from "./SubmissionSummary";
+import { CutListScreen } from "./CutListScreen";
 import { MeasurePanel, meshBounds, PrintPanel, SectionPanel } from "./InspectPanel";
 import type { MeasureHit, Section } from "./viewerInspect";
 import { overhangs } from "../kernel/meshCheck";
@@ -98,7 +99,7 @@ export function App() {
   const savedDoc = useAutoSave(s, loaded);
   useUndoShortcuts();
   const [showVariables, setShowVariables] = useState(false);
-  const [dialog, setDialog] = useState<"new" | "assignment" | "submit" | "ar" | "about" | "workInfo" | "summary" | null>(null);
+  const [dialog, setDialog] = useState<"new" | "assignment" | "submit" | "ar" | "about" | "workInfo" | "summary" | "cutList" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pro = s.proTerms;
   // トップページを出しているか(2026-11-25)。作業画面は うしろで準備を進めておく
@@ -355,6 +356,8 @@ export function App() {
       desc: "Onshape・SolidWorks・Fusion などの CAD で開く",
       run: () => exportBody((c) => c.exportSTEP(), "step", "application/step", "STEP を書き出しました。Onshape や SolidWorks、Fusion で開けます"),
     },
+    // 木の作品: 板の部品の一覧と、市販の板からの切り出し方(2026-12-12)
+    { id: "export-cutlist", icon: "layers", label: "部品表と木取り図", desc: "木の作品で、板の部品の一覧と、板からの切り出し方をかく", run: () => setDialog("cutList") },
   ];
 
   const sketchFeature = s.draftSketch;
@@ -633,6 +636,7 @@ export function App() {
       {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} />}
       {dialog === "workInfo" && <WorkInfoDialog onClose={() => setDialog(null)} />}
       {dialog === "summary" && <SubmissionSummary onClose={() => setDialog(null)} />}
+      {dialog === "cutList" && <CutListScreen title={s.doc.name} boards={s.result?.boards ?? []} onClose={() => setDialog(null)} />}
 
       <UpdateBanner />
 

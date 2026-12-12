@@ -52,6 +52,19 @@ export interface RebuildOutput {
   statuses: FeatureStatus[];
   body: Shape3D | null;
   sketches: SketchDisplay[];
+  /** 板(部品)の候補。部品表と木取り図で「立体から読みこむ」に使う(2026-12-12) */
+  boards: BoardPiece[];
+}
+
+/**
+ * 板(部品)の候補。「くっつける」押し出しで作った形の1つ1つ(1つの絵に長方形が2つあれば2まい)と、
+ * それを対称・ならべるで写したもの。けずった穴などは大きさに入れない(木取りは板の外の大きさで決めるため)。
+ * size は小さい順(あつさ・はば・長さ)。
+ */
+export interface BoardPiece {
+  featureId: Id;
+  name: string;
+  size: [number, number, number];
 }
 
 export const MESH_OPTIONS = { tolerance: 0.05, angularTolerance: 12 };
@@ -86,6 +99,19 @@ export function rebuild(doc: CadDocument, gcs: GcsWrapper): RebuildOutput {
   const consumed = new Set<Id>();
   const tools = new Map<Id, ToolShape>();
   let body: Shape3D | null = null;
+  const boards: BoardPiece[] = [];
+  /** 板の候補にする作業の形を足す(文字は板ではないので入れない) */
+  const addBoards = (f: { id: Id; name: string }, shape: Shape3D) => {
+    try {
+      for (const solid of shape.solids) {
+        const [lo, hi] = solid.boundingBox.bounds;
+        const size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].sort((a, b) => a - b) as [number, number, number];
+        boards.push({ featureId: f.id, name: f.name, size });
+      }
+    } catch (err) {
+      console.warn(err);
+    }
+  };
 
   for (const f of doc.features) {
     if (f.type === "sketch") {
@@ -111,6 +137,18 @@ export function rebuild(doc: CadDocument, gcs: GcsWrapper): RebuildOutput {
       if (r.ok) {
         body = r.body;
         tools.set(f.id, r.tool);
+        // 作業1つを写したときだけ、写した板を足す(立体ぜんぶを写したときは、くっついた形になるので入れない)
+        if (r.tool.operation === "add" && f.source !== "body") {
+          const before = boards.length;
+          addBoards(f, r.tool.shape);
+          // ならべるの形には、もとの形も入っている。もとの板の数だけ、同じ大きさのものを のぞく
+          if (f.type === "pattern") {
+            for (const src of boards.slice(0, before).filter((b) => b.featureId === f.source)) {
+              const i = boards.findIndex((b, k) => k >= before && b.size.every((v, j) => Math.abs(v - src.size[j]) < 1e-3));
+              if (i >= 0) boards.splice(i, 1);
+            }
+          }
+        }
         statuses.push({ id: f.id, ok: true, warning: r.warning });
       } else {
         statuses.push({ id: f.id, ok: false, error: r.error });
@@ -223,6 +261,7 @@ export function rebuild(doc: CadDocument, gcs: GcsWrapper): RebuildOutput {
         tool = revolveRegions(regions, plane, axis, f.flip ? -f.angle : f.angle);
       }
       tools.set(f.id, { shape: tool, operation: f.operation });
+      if (f.operation === "add" && f.type === "extrude" && texts.length === 0) addBoards(f, tool);
       if (f.operation === "add") {
         body = body ? body.fuse(tool) : tool;
       } else {
@@ -249,7 +288,7 @@ export function rebuild(doc: CadDocument, gcs: GcsWrapper): RebuildOutput {
     consumed: consumed.has(s.id),
     plane: resolvePlane(s.plane),
   }));
-  return { statuses, body, sketches };
+  return { statuses, body, sketches, boards };
 }
 
 /**
