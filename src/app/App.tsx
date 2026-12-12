@@ -61,6 +61,8 @@ import { ArDialog } from "./ArDialog";
 import { ReplayBar } from "./ReplayBar";
 import { NewDialog } from "./NewDialog";
 import { AboutDialog } from "./AboutDialog";
+import { WorkInfoDialog } from "./WorkInfoDialog";
+import { lookOf } from "../doc/looks";
 import { UpdateBanner } from "./UpdateBanner";
 import { TopPage, startsAtTop, type SavedWork } from "./TopPage";
 import { Icon } from "./Icon";
@@ -88,7 +90,7 @@ export function App() {
   const savedDoc = useAutoSave(s, loaded);
   useUndoShortcuts();
   const [showVariables, setShowVariables] = useState(false);
-  const [dialog, setDialog] = useState<"new" | "assignment" | "submit" | "ar" | "about" | null>(null);
+  const [dialog, setDialog] = useState<"new" | "assignment" | "submit" | "ar" | "about" | "workInfo" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pro = s.proTerms;
   // トップページを出しているか(2026-11-25)。作業画面は うしろで準備を進めておく
@@ -271,6 +273,8 @@ export function App() {
     { id: "file-new", icon: "plus", label: "新しく作る", run: () => setDialog("new") },
     { id: "file-open", icon: "open", label: "ひらく", run: () => fileRef.current?.click() },
     { id: "save-file", icon: "save", label: "ファイルに保存", run: saveFile },
+    // 材料と見た目・作品メモ(2026-12-12)
+    { id: "file-work-info", icon: "info", label: "作品について(材料・メモ)", run: () => setDialog("workInfo") },
     { id: "file-assignment", icon: "assignment", label: s.doc.assignment ? "課題をなおす(先生用)" : "課題を作る(先生用)", run: () => setDialog("assignment") },
     // 専門用語の切りかえは、生徒がふだん使わないので「ファイル」の中に置く(2026-11-10)。説明は長押しで出る(tips.ts)
     {
@@ -442,6 +446,7 @@ export function App() {
               onPick={onPick}
               onMessage={(t) => toast(t)}
               ghost={mode === "op" && s.draftOp?.type !== "fillet" && s.draftOp?.type !== "shell"}
+              look={lookOf(s.meta.look)}
               cover={cover}
               pickReady={resultIsCurrent}
               edgePick={filletPicking && s.draftOp?.type === "fillet" ? { selected: s.draftOp.edges.map((e) => e.mid), onToggle: toggleEdge } : null}
@@ -562,6 +567,7 @@ export function App() {
 
       {dialog === "ar" && s.result?.mesh && <ArDialog mesh={s.result.mesh} onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} />}
+      {dialog === "workInfo" && <WorkInfoDialog onClose={() => setDialog(null)} />}
 
       <UpdateBanner />
 

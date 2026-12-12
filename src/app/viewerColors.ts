@@ -7,8 +7,6 @@
  * 色はここにまとめ、Viewer3D と AR(ar/arModel.ts)はここだけを見る。
  */
 export interface ViewerColors {
-  /** 立体の色 */
-  body: number;
   /** 下からの光(影の色あい) */
   hemiGround: number;
   /** 立体のふちの線 */
@@ -36,9 +34,11 @@ export interface ViewerColors {
   cubeText: string;
 }
 
-/** 「紙と墨」: 立体は紙の白、ふちは墨。図面と同じ見た目。2026-11-21 に おかだ さんが案A〜C から選んだ */
+/**
+ * 「紙と墨」: 立体は紙の白、ふちは墨。図面と同じ見た目。2026-11-21 に おかだ さんが案A〜C から選んだ。
+ * 立体の色とふちの色は、2026-12-12 から作品ごとにえらべる(doc/looks.ts。えらばないときは「白い紙」)
+ */
 const PAPER: ViewerColors = {
-  body: 0xf4f1ea,
   hemiGround: 0x8f9c95,
   edge: 0x14201b,
   gridMajor: 0xa9b8b0,

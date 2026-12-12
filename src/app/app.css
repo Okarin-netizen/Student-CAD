@@ -1579,6 +1579,49 @@ button.danger:disabled {
   flex: 1;
 }
 
+/* 作品について(材料と見た目・作品メモ。2026-12-12) */
+.work-info-dialog {
+  width: min(520px, calc(100vw - 24px));
+}
+
+.field-label {
+  margin: 4px 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.look-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.look-buttons .look {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.look-buttons .look.selected {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.look-chip {
+  display: inline-block;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
+/* 木目のしるし(本物の木目は 3D の立体だけ) */
+.look-chip.grain {
+  background-image: repeating-linear-gradient(170deg, transparent 0 3px, rgba(120, 72, 30, 0.35) 3px 4px) !important;
+}
+
 /* 新しく始める(ひな形) */
 .new-dialog {
   width: min(640px, calc(100vw - 32px));
