@@ -42,7 +42,7 @@ export function useAutoSave(s: Pick<State, "doc" | "drawing" | "meta">, loaded: 
       clearTimeout(t);
       document.removeEventListener("visibilitychange", saveNowIfHidden);
     };
-  }, [s.doc, s.drawing, s.meta.author, s.meta.look, s.meta.memo, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.doc, s.drawing, s.meta.author, s.meta.look, s.meta.memo, s.meta.cutList, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return savedDoc;
 }

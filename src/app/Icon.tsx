@@ -67,6 +67,7 @@ export type IconName =
   | "next"
   | "ar"
   | "home"
+  | "image"
   | "erase"
   | "fit"
   | "draft"
@@ -146,6 +147,8 @@ const PATHS: Record<IconName, string> = {
   // AR: 四すみのかぎ(カメラのわく)の中に立体。2026-11-20
   // トップページへ: 家。2026-11-25
   home: "M3 11l9-7 9 7 M5 9.5V20h14V9.5 M10 20v-6h4v6",
+  // 下絵(写真): わくと山と太陽
+  image: "M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15.5 9a1.5 1.5 0 103 0 1.5 1.5 0 00-3 0",
   // 2D製図(2026-12-12): けしゴム・用紙ぜんたい・三角定規
   erase: "M8 20h12 M4 15l9-9 6 6-8 8H8z M9 10l6 6",
   fit: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8 8h8v8H8z",

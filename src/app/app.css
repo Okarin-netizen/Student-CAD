@@ -1622,6 +1622,348 @@ button.danger:disabled {
   background-image: repeating-linear-gradient(170deg, transparent 0 3px, rgba(120, 72, 30, 0.35) 3px 4px) !important;
 }
 
+/* 先生用: 提出をまとめる(2026-12-12)。トップページと同じく画面いっぱいに出す */
+.summary-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.summary-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summary-empty {
+  max-width: 640px;
+  margin: 32px auto;
+  padding: 0 16px;
+  line-height: 1.8;
+}
+
+.summary-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 16px;
+}
+
+.summary-count {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.summary-table-wrap {
+  flex: 0 1 auto; /* 行が少ないときは、表の高さだけにする */
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+
+.summary-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.summary-table th,
+.summary-table td {
+  border-bottom: 1px solid var(--border-soft);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.summary-table th {
+  position: sticky;
+  top: 0;
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+
+.summary-table .nowrap {
+  white-space: nowrap;
+}
+
+.summary-table .ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.summary-table .block {
+  display: block;
+}
+
+.summary-memo {
+  min-width: 14em;
+  max-width: 24em;
+  white-space: pre-wrap;
+}
+
+/* 見た目の絵(タップで大きく)。押せる所は 56px 以上 */
+.summary-thumb {
+  padding: 0;
+  width: 72px;
+  height: 56px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.summary-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.summary-zoom {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.summary-zoom img {
+  width: 100%;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r);
+}
+
+/* 確かめる道具(はかる・断面・3Dプリント前の点検。2026-12-12) */
+.segmented.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.inspect-result p {
+  margin: 2px 0;
+}
+
+.inspect-result .big {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.inspect-panel input[type="range"] {
+  width: 100%;
+  min-height: var(--touch);
+}
+
+.print-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.print-checks li {
+  display: flex;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.print-checks li > span {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: var(--ok);
+}
+
+.print-checks li.ng > span {
+  background: var(--danger);
+}
+
+.print-estimate {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.print-estimate dt {
+  font-weight: 600;
+}
+
+.print-estimate dd {
+  margin: 0;
+}
+
+/* 3D の右の「はかる」「断面」。えらんでいる道具は みどりのわく */
+.viewer3d-buttons button.active {
+  background: var(--pick);
+  border-color: var(--accent);
+}
+
+/* 下絵(2026-12-12) */
+.underlay-dialog {
+  width: min(440px, calc(100vw - 24px));
+}
+
+.underlay-pos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.underlay-dialog .stepper input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font: inherit;
+}
+
+/* 下絵を置いているときは、ボタンに しるし(下の線) */
+.tool.has-underlay {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/* 部品表と木取り図(2026-12-12)。提出をまとめると同じく画面いっぱい */
+.cutlist-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.cutlist-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) 1fr;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  overflow: auto;
+}
+
+.cutlist-form {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 12px;
+  overflow: auto;
+}
+
+.cutlist-form h3 {
+  margin: 4px 0 8px;
+}
+
+.cutlist-stock {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cutlist-stock label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 2px;
+}
+
+.cutlist-form input {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+
+.cutlist-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+
+.cutlist-table th {
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.cutlist-table td {
+  padding: 2px;
+}
+
+.cutlist-table td:first-child {
+  width: 26%;
+}
+
+/* 寸法の数字(4けたまで)が切れないように、数の欄は内側のすき間を小さくする */
+.cutlist-table input[type="number"] {
+  padding: 4px 2px;
+  min-width: 3.6em;
+  text-align: right;
+}
+
+.cutlist-table button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+.cutlist-preview {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 8px;
+  overflow: auto;
+}
+
+.cutlist-preview {
+  position: relative;
+}
+
+/* 図面と同じ .sheet-print(印刷のときだけ紙いっぱい)だが、画面ではふつうに ならべる */
+.cutlist-preview .sheet-print {
+  position: static;
+}
+
+.cutlist-preview .sheet-print svg {
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 820px) {
+  .cutlist-body {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 新しく始める(ひな形) */
 .new-dialog {
   width: min(640px, calc(100vw - 32px));

@@ -25,6 +25,7 @@ import {
   type ShellFeature,
   type SweepFeature,
   type LookId,
+  type Underlay,
   type WorkMemo,
   type PrimitiveFeature,
   type PrimitiveShape,
@@ -37,6 +38,7 @@ import { applyVariables, forgetName, renameInDoc } from "../doc/variables";
 import { dependents, usedSketchIds } from "../doc/links";
 import { screenWords } from "./terms";
 import { PRIMITIVE_LABELS, primitiveDefaults } from "../doc/primitive";
+import type { CutList } from "../drawing/cutList";
 
 export type Mode =
   | { kind: "model" }
@@ -272,6 +274,12 @@ export function editSketch(next: SketchData, recordFrom?: SketchData) {
 export function previewSketch(next: SketchData) {
   if (!state.draftSketch) return;
   setState({ draftSketch: { ...state.draftSketch, ...next } });
+}
+
+/** 下絵を置く・変える・消す(2026-12-12)。形は変わらないので、絵の「もどす」には積まない */
+export function setUnderlay(underlay: Underlay | undefined) {
+  if (!state.draftSketch) return;
+  setState({ draftSketch: { ...state.draftSketch, underlay } });
 }
 
 export function finishSketch(): SketchFeature | null {
@@ -537,6 +545,12 @@ export function setAuthor(author: Author) {
 /** 材料と見た目を変える(2026-12-12)。形は変わらないので、もどす/やりなおすの対象にしない */
 export function setLook(look: LookId) {
   setState({ meta: { ...state.meta, look } });
+}
+
+/** 部品表と木取り図を変える(2026-12-12)。形は変わらないので、もどす/やりなおすの対象にしない */
+export function setCutList(cutList: CutList) {
+  const worked = touch().meta!;
+  setState({ meta: { ...worked, cutList } });
 }
 
 /** 作品メモを変える(2026-12-12)。書いている時間も作業時間に数える */

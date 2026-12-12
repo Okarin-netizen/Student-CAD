@@ -128,6 +128,26 @@ export interface SketchFeature {
   plane: PlaneRef;
   entities: SketchEntity[];
   constraints: SketchConstraint[];
+  /** 下絵(2026-12-12 追加。紙にかいた構想図の写真などを、うしろにうすく出してなぞる) */
+  underlay?: Underlay;
+}
+
+/**
+ * 絵のうしろに出す下絵。形の計算には使わない(Worker には送らない)。
+ * 位置と大きさは、絵をかく面の座標(mm)。
+ */
+export interface Underlay {
+  /** 画像(JPEG の data URL。長い辺を 1600px までにちぢめてある) */
+  image: string;
+  /** 画像のたて ÷ よこ */
+  aspect: number;
+  /** 画像の まん中の位置(mm) */
+  x: number;
+  y: number;
+  /** 画像のよこの長さ(mm) */
+  width: number;
+  /** こさ(0〜1) */
+  opacity: number;
 }
 
 export type ExtrudeOperation = "add" | "cut";
@@ -396,6 +416,8 @@ export interface DocMeta {
   look?: LookId;
   /** 作品メモ(2026-12-12 追加。提出カードにのせる) */
   memo?: WorkMemo;
+  /** 部品表と木取り図(2026-12-12 追加。木の作品のとき) */
+  cutList?: import("../drawing/cutList").CutList;
 }
 
 /** 材料と見た目の種類。色や材料名は doc/looks.ts */
