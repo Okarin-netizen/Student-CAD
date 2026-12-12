@@ -63,6 +63,12 @@ import { NewDialog } from "./NewDialog";
 import { AboutDialog } from "./AboutDialog";
 import { WorkInfoDialog } from "./WorkInfoDialog";
 import { SubmissionSummary } from "./SubmissionSummary";
+import { MeasurePanel, meshBounds, PrintPanel, SectionPanel } from "./InspectPanel";
+import type { MeasureHit, Section } from "./viewerInspect";
+import { overhangs } from "../kernel/meshCheck";
+
+/** いま使っている確かめる道具(2026-12-12) */
+type Inspect = { kind: "measure"; hits: MeasureHit[] } | { kind: "section"; section: Section } | { kind: "print" } | null;
 import { lookOf } from "../doc/looks";
 import { UpdateBanner } from "./UpdateBanner";
 import { TopPage, startsAtTop, type SavedWork } from "./TopPage";
@@ -267,6 +273,30 @@ export function App() {
     ? "「もどす」ではもどせないので、残したいときは先に「つづきから」で開いて「ファイルに保存」してください。"
     : "「もどす」ではもどせないので、残したいときは先に「ファイルに保存」してください。";
 
+  // ---- 確かめる道具(はかる・断面・3Dプリント前の点検。2026-12-12) ----
+
+  const [inspect, setInspect] = useState<Inspect>(null);
+  const bodyMesh = s.result?.mesh ?? null;
+  // 立体がなくなった・ほかの作業を始めたら閉じる
+  useEffect(() => {
+    if (mode !== "model" || !bodyMesh) setInspect(null);
+  }, [mode, bodyMesh]);
+  // 形が変わったら、はかった点は古い形の点なので消す
+  useEffect(() => {
+    setInspect((i) => (i?.kind === "measure" ? { kind: "measure", hits: [] } : i));
+  }, [bodyMesh]);
+  const overhangTris = useMemo(() => (inspect?.kind === "print" && bodyMesh ? overhangs(bodyMesh).triangles : null), [inspect?.kind, bodyMesh]);
+  const toggleMeasure = () => setInspect((i) => (i?.kind === "measure" ? null : { kind: "measure", hits: [] }));
+  const toggleSection = () =>
+    setInspect((i) => {
+      if (i?.kind === "section" || !bodyMesh) return null;
+      const b = meshBounds(bodyMesh);
+      return { kind: "section", section: { axis: 1, at: (b.min[1] + b.max[1]) / 2 } };
+    });
+  /** はかる: 3つ目のタップで、はかり直す */
+  const onMeasureTap = (hit: MeasureHit) => setInspect((i) => (i?.kind === "measure" ? { kind: "measure", hits: i.hits.length >= 2 ? [hit] : [...i.hits, hit] } : i));
+  const exportStl = () => exportBody((c) => c.exportSTL(), "stl", "model/stl", "STL を書き出しました。3Dプリンターのソフトで開けます");
+
   // ---- メニューの中身 ----
 
   const fileMenu: MenuItem[] = [
@@ -300,12 +330,14 @@ export function App() {
   ];
 
   const exportMenu: MenuItem[] = [
+    // 書き出す前に、台に入るか・材料・時間・宙に浮いた所を見る(2026-12-12)
+    { id: "export-check", icon: "check", label: "3Dプリントの前に点検", desc: "台に入るか、材料と時間の目安、サポートがいる所を見る", run: () => setInspect({ kind: "print" }) },
     {
       id: "export-stl",
       icon: "cube",
       label: "STL",
       desc: "3Dプリンターのソフトで開く(いちばん多く使われる形式)",
-      run: () => exportBody((c) => c.exportSTL(), "stl", "model/stl", "STL を書き出しました。3Dプリンターのソフトで開けます"),
+      run: exportStl,
     },
     {
       id: "export-3mf",
@@ -346,7 +378,7 @@ export function App() {
 
   // 作業パネル(立体にする・面をえらぶ)が出ている間は、パネルのない所に立体をうつす
   const stageRef = useRef<HTMLDivElement>(null);
-  const panelKey = mode === "pickPlane" ? "plane" : mode === "op" && s.draftOp ? `op-${s.draftOp.type}` : null;
+  const panelKey = mode === "pickPlane" ? "plane" : mode === "op" && s.draftOp ? `op-${s.draftOp.type}` : mode === "model" && inspect ? `inspect-${inspect.kind}` : null;
   const cover = usePanelCover(stageRef, panelKey);
 
   return (
@@ -406,6 +438,7 @@ export function App() {
                 type="file"
                 accept=".json,application/json"
                 hidden
+                data-testid="open-file-input"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) void openFile(f);
@@ -450,6 +483,21 @@ export function App() {
               onMessage={(t) => toast(t)}
               ghost={mode === "op" && s.draftOp?.type !== "fillet" && s.draftOp?.type !== "shell"}
               look={lookOf(s.meta.look)}
+              measure={inspect?.kind === "measure" ? { onTap: onMeasureTap, marks: inspect.hits.map((h) => h.point) } : null}
+              section={inspect?.kind === "section" ? inspect.section : null}
+              overhang={overhangTris}
+              tools={
+                mode === "model" && hasBody ? (
+                  <>
+                    <button type="button" className={inspect?.kind === "measure" ? "active" : ""} aria-pressed={inspect?.kind === "measure"} onClick={toggleMeasure} disabled={s.busy} data-testid="tool-measure">
+                      はかる
+                    </button>
+                    <button type="button" className={inspect?.kind === "section" ? "active" : ""} aria-pressed={inspect?.kind === "section"} onClick={toggleSection} disabled={s.busy} data-testid="tool-section">
+                      断面
+                    </button>
+                  </>
+                ) : null
+              }
               cover={cover}
               pickReady={resultIsCurrent}
               edgePick={filletPicking && s.draftOp?.type === "fillet" ? { selected: s.draftOp.edges.map((e) => e.mid), onToggle: toggleEdge } : null}
@@ -476,6 +524,16 @@ export function App() {
 
           {mode === "pickPlane" && (
             <PlanePanel offset={planeOffset} onOffset={setPlaneOffset} hasBody={hasBody} variables={padVariables} onPick={pickBase} onCancel={cancelMode} />
+          )}
+
+          {mode === "model" && bodyMesh && inspect?.kind === "measure" && (
+            <MeasurePanel mesh={bodyMesh} hits={inspect.hits} onClear={() => setInspect({ kind: "measure", hits: [] })} onClose={() => setInspect(null)} />
+          )}
+          {mode === "model" && bodyMesh && inspect?.kind === "section" && (
+            <SectionPanel mesh={bodyMesh} section={inspect.section} onChange={(section) => setInspect({ kind: "section", section })} onClose={() => setInspect(null)} />
+          )}
+          {mode === "model" && bodyMesh && s.result?.measure && inspect?.kind === "print" && (
+            <PrintPanel mesh={bodyMesh} measure={s.result.measure} onClose={() => setInspect(null)} onExport={exportStl} />
           )}
 
           {mode === "op" && s.draftOp && (

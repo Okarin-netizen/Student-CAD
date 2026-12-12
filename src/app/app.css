@@ -1751,6 +1751,79 @@ button.danger:disabled {
   border-radius: var(--r);
 }
 
+/* 確かめる道具(はかる・断面・3Dプリント前の点検。2026-12-12) */
+.segmented.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.inspect-result p {
+  margin: 2px 0;
+}
+
+.inspect-result .big {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.inspect-panel input[type="range"] {
+  width: 100%;
+  min-height: var(--touch);
+}
+
+.print-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.print-checks li {
+  display: flex;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.print-checks li > span {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: var(--ok);
+}
+
+.print-checks li.ng > span {
+  background: var(--danger);
+}
+
+.print-estimate {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.print-estimate dt {
+  font-weight: 600;
+}
+
+.print-estimate dd {
+  margin: 0;
+}
+
+/* 3D の右の「はかる」「断面」。えらんでいる道具は みどりのわく */
+.viewer3d-buttons button.active {
+  background: var(--pick);
+  border-color: var(--accent);
+}
+
 /* 新しく始める(ひな形) */
 .new-dialog {
   width: min(640px, calc(100vw - 32px));

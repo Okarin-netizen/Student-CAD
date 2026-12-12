@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 技術科　岡田
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -13,6 +13,7 @@ import type { BasePlaneName, Vec3 } from "../doc/types";
 import { viewerColors as C, cssColor } from "./viewerColors";
 import { lookOf, type Look } from "../doc/looks";
 import { bodyMaterial } from "./lookMaterial";
+import { cutFaceMesh, drawMeasureMarks, drawOverhangs, sectionPlane, snapMeasurePoint, type MeasureHit, type Section } from "./viewerInspect";
 
 const PAPER_LOOK = lookOf(undefined);
 
@@ -38,6 +39,14 @@ interface Props {
   ghost?: boolean;
   /** 材料と見た目(2026-12-12)。ないときは白い紙 */
   look?: Look;
+  /** はかる道具(2026-12-12)。onTap はタップした所、marks は はかった点 */
+  measure?: { onTap: (hit: MeasureHit) => void; marks: Vec3[] } | null;
+  /** 断面(2026-12-12)。null なら切らない */
+  section?: Section | null;
+  /** 3Dプリント前の点検で、宙に浮いた所として赤くぬる三角形(2026-12-12) */
+  overhang?: number[] | null;
+  /** 右の「ななめ」「全体」の下に足すボタン(はかる・断面) */
+  tools?: ReactNode;
   /** 3D の上に重なっているパネルの大きさ(px)。立体はパネルのない所に全体をうつす */
   cover?: Cover;
 }
@@ -61,6 +70,7 @@ interface Stage {
   highlight: THREE.Group;
   edgeMarks: THREE.Group;
   faceMarks: THREE.Group;
+  inspectMarks: THREE.Group;
   cube: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera; mesh: THREE.Mesh };
   render: () => void;
   fitted: boolean;
@@ -98,7 +108,7 @@ export function snapshot3D(): string | null {
   return takeSnapshot?.() ?? null;
 }
 
-export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick, facePick, pickReady = true, ghost, look = PAPER_LOOK, cover = NO_COVER }: Props) {
+export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick, facePick, pickReady = true, ghost, look = PAPER_LOOK, measure, section, overhang, tools, cover = NO_COVER }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const cubeRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
@@ -109,8 +119,8 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       return true;
     }
   });
-  const pickRef = useRef({ picking, onPick, onMessage, edgePick, facePick, pickReady });
-  pickRef.current = { picking, onPick, onMessage, edgePick, facePick, pickReady };
+  const pickRef = useRef({ picking, onPick, onMessage, edgePick, facePick, pickReady, measure });
+  pickRef.current = { picking, onPick, onMessage, edgePick, facePick, pickReady, measure };
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -143,7 +153,11 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
     const highlight = new THREE.Group();
     const edgeMarks = new THREE.Group();
     const faceMarks = new THREE.Group();
-    scene.add(part, sketchGroup, highlight, edgeMarks, faceMarks);
+    // はかった点・宙に浮いた所(2026-12-12)
+    const inspectMarks = new THREE.Group();
+    scene.add(part, sketchGroup, highlight, edgeMarks, faceMarks, inspectMarks);
+    // 断面で立体を切るため
+    renderer.localClippingEnabled = true;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
@@ -203,6 +217,7 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       highlight,
       edgeMarks,
       faceMarks,
+      inspectMarks,
       cube: { renderer: cubeRenderer, scene: cubeScene, camera: cubeCamera, mesh: cubeMesh },
       render,
       fitted: false,
@@ -263,6 +278,17 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       return false;
     };
     const onUp = (e: PointerEvent) => {
+      // はかる道具(2026-12-12)
+      const mp = pickRef.current.measure;
+      if (down && mp) {
+        const start = down;
+        down = null;
+        if (!isPickTap(e, start)) return;
+        const hit = measureAt(stage, e.clientX, e.clientY);
+        if (hit) mp.onTap(hit);
+        else pickRef.current.onMessage?.("立体の上をタップしてください");
+        return;
+      }
       const fp = pickRef.current.facePick;
       if (down && fp) {
         const start = down;
@@ -344,7 +370,16 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       body.name = "body";
       const eg = new THREE.BufferGeometry();
       eg.setAttribute("position", new THREE.BufferAttribute(mesh.edges, 3));
-      stage.part.add(body, new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: look.edge })));
+      const edgeLines = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: look.edge }));
+      stage.part.add(body, edgeLines);
+      // 断面: 立体とふちの線を平面で切り、うら側の面をオレンジにして切り口に見せる(2026-12-12)
+      if (section) {
+        const plane = sectionPlane(section);
+        (body.material as THREE.Material).clippingPlanes = [plane];
+        (body.material as THREE.MeshStandardMaterial).side = THREE.FrontSide;
+        (edgeLines.material as THREE.Material).clippingPlanes = [plane];
+        stage.part.add(cutFaceMesh(geom, plane));
+      }
       // はじめて立体ができたとき、立体が一度なくなってまたできたとき、ずっと大きくなったときは、全体が見えるようにする
       const size = new THREE.Box3().setFromBufferAttribute(geom.getAttribute("position") as THREE.BufferAttribute).getSize(new THREE.Vector3()).length();
       if (!stage.fitted || !hadMesh || size > stage.fittedSize * 1.6) {
@@ -354,7 +389,20 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       }
     }
     stage.render();
-  }, [mesh, ghost, look]);
+  }, [mesh, ghost, look, section?.axis, section?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // はかった点と、宙に浮いた所(2026-12-12)
+  const marksKey = JSON.stringify(measure?.marks ?? []);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    clear(stage.inspectMarks);
+    if (mesh) {
+      drawMeasureMarks(stage.inspectMarks, measure?.marks ?? [], Math.max(0.6, stage.fittedSize * 0.008));
+      if (overhang) drawOverhangs(stage.inspectMarks, mesh, overhang);
+    }
+    stage.render();
+  }, [mesh, marksKey, overhang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // パネルが出たり、大きさが変わったりしたら、パネルのない所に立体の全体をうつす
   useEffect(() => {
@@ -467,6 +515,7 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
         <button type="button" onClick={() => stageRef.current && fitView(stageRef.current)}>
           全体
         </button>
+        {tools}
       </div>
     </div>
   );
@@ -595,6 +644,32 @@ function pickAt(stage: Stage, clientX: number, clientY: number): PickHit {
   const planeHit = ray.intersectObjects(stage.planes.children.filter((p) => p.visible), false)[0];
   if (planeHit) return { result: { kind: "base", name: planeHit.object.userData.plane as BasePlaneName }, face: null };
   return { result: null, face: null };
+}
+
+/** はかる道具でタップした所(かど・辺・面にすいつける)。立体の外なら null */
+function measureAt(stage: Stage, clientX: number, clientY: number): MeasureHit | null {
+  const mesh = stage.mesh;
+  const body = stage.part.children.find((c) => c.name === "body");
+  if (!mesh || !body) return null;
+  const rect = stage.renderer.domElement.getBoundingClientRect();
+  const tap = new THREE.Vector2(clientX - rect.left, clientY - rect.top);
+  const ray = new THREE.Raycaster();
+  // 断面で切っているときは、切ってかくれた所にはあてない
+  const planes = (body as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material.clippingPlanes ?? [];
+  const cast = (x: number, y: number) => {
+    ray.setFromCamera(new THREE.Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), stage.camera);
+    return ray.intersectObject(body, false).find((h) => planes.every((p) => p.distanceToPoint(h.point) >= 0));
+  };
+  // かどや辺のちょうど上をタップすると、立体のふちの外にあたることがある。少しずらした所でもさがす
+  const RING = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [6, 6], [-6, 6], [6, -6], [-6, -6]];
+  let hit: THREE.Intersection | undefined;
+  for (const [dx, dy] of RING) if ((hit = cast(tap.x + dx, tap.y + dy))) break;
+  if (!hit || hit.faceIndex == null) return null;
+  const tri = hit.faceIndex * 3;
+  const group = mesh.faceGroups.find((g) => tri >= g.start && tri < g.start + g.count);
+  if (!group) return null;
+  const { point, snap } = snapMeasurePoint(mesh, stage.camera, rect, tap, hit.point, hit.distance);
+  return { point, face: group.face, snap };
 }
 
 /** タップした場所に一番近い、見えている辺の真ん中の点 */

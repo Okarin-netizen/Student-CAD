@@ -23,22 +23,20 @@ export interface Look {
   roughness: number;
   /** 木目をかくか */
   grain: boolean;
-  /** 1cm³ あたりの重さ(g)。3Dプリント前の点検で使う。白い紙は PLA とみなす */
-  density: number;
 }
 
 const INK = 0x14201b;
 
 /** えらべる見た目。いちばん上が、えらんでいないときの見た目(いままでの「紙と墨」) */
 export const LOOKS: Look[] = [
-  { id: "paper", label: "白い紙", material: "", color: 0xf4f1ea, edge: INK, opacity: 1, roughness: 0.55, grain: false, density: 1.24 },
-  { id: "wood", label: "木(ヒノキ)", material: "ヒノキ", color: 0xf3d6a6, edge: 0x5b3a1a, opacity: 1, roughness: 0.8, grain: true, density: 0.41 },
-  { id: "acrylic", label: "アクリル", material: "アクリル", color: 0xbfe3ef, edge: 0x2c6e86, opacity: 0.55, roughness: 0.1, grain: false, density: 1.19 },
-  { id: "plaWhite", label: "PLA 白", material: "PLA(白)", color: 0xfafafa, edge: INK, opacity: 1, roughness: 0.45, grain: false, density: 1.24 },
-  { id: "plaRed", label: "PLA 赤", material: "PLA(赤)", color: 0xe6463a, edge: 0x4a0f0a, opacity: 1, roughness: 0.45, grain: false, density: 1.24 },
-  { id: "plaBlue", label: "PLA 青", material: "PLA(青)", color: 0x2f6fdf, edge: 0x0c2350, opacity: 1, roughness: 0.45, grain: false, density: 1.24 },
-  { id: "plaYellow", label: "PLA 黄", material: "PLA(黄)", color: 0xf2c230, edge: 0x5a4300, opacity: 1, roughness: 0.45, grain: false, density: 1.24 },
-  { id: "plaBlack", label: "PLA 黒", material: "PLA(黒)", color: 0x2b2b2b, edge: 0x9aa5a0, opacity: 1, roughness: 0.45, grain: false, density: 1.24 },
+  { id: "paper", label: "白い紙", material: "", color: 0xf4f1ea, edge: INK, opacity: 1, roughness: 0.55, grain: false },
+  { id: "wood", label: "木(ヒノキ)", material: "ヒノキ", color: 0xf3d6a6, edge: 0x5b3a1a, opacity: 1, roughness: 0.8, grain: true },
+  { id: "acrylic", label: "アクリル", material: "アクリル", color: 0xbfe3ef, edge: 0x2c6e86, opacity: 0.55, roughness: 0.1, grain: false },
+  { id: "plaWhite", label: "PLA 白", material: "PLA(白)", color: 0xfafafa, edge: INK, opacity: 1, roughness: 0.45, grain: false },
+  { id: "plaRed", label: "PLA 赤", material: "PLA(赤)", color: 0xe6463a, edge: 0x4a0f0a, opacity: 1, roughness: 0.45, grain: false },
+  { id: "plaBlue", label: "PLA 青", material: "PLA(青)", color: 0x2f6fdf, edge: 0x0c2350, opacity: 1, roughness: 0.45, grain: false },
+  { id: "plaYellow", label: "PLA 黄", material: "PLA(黄)", color: 0xf2c230, edge: 0x5a4300, opacity: 1, roughness: 0.45, grain: false },
+  { id: "plaBlack", label: "PLA 黒", material: "PLA(黒)", color: 0x2b2b2b, edge: 0x9aa5a0, opacity: 1, roughness: 0.45, grain: false },
 ];
 
 /** 見た目を名前から引く。知らない名前(新しい版で足した見た目を古い版で開いたなど)は「白い紙」にする */
