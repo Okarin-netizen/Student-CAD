@@ -2,7 +2,8 @@
 // Copyright (c) 2026 技術科　岡田
 
 import { useState } from "react";
-import type { CadDocument, Feature, Id } from "../doc/types";
+import { moveSummary, primitiveSummary } from "../doc/primitive";
+import type { CadDocument, Feature, Id, PrimitiveFeature } from "../doc/types";
 import type { FeatureStatus } from "../kernel/rebuild";
 import { BASE_PLANE_LABELS } from "../doc/planes";
 import { dependents } from "../doc/links";
@@ -141,12 +142,19 @@ function featureSummary(f: Feature, nameOf: (id: Id) => string): string {
       return f.sketchIds.map(nameOf).join(" → ");
     case "shell":
       return `あつさ ${f.thickness}mm ・ 面 ${f.faces.length} こ`;
+    case "primitive":
+      return primitiveSummary(f);
+    case "move":
+      return moveSummary(f);
     case "pattern":
       return `${nameOf(f.source)} ・ ${f.kind === "linear" ? `${f.count}${f.count2 > 1 ? `×${f.count2}` : ""} こ` : `${f.count} こ / ${f.angle}°`}`;
     default:
       return "";
   }
 }
+
+/** 基本の立体のアイコン */
+const PRIMITIVE_ICONS: Record<PrimitiveFeature["shape"], IconName> = { box: "cube", cylinder: "cylinder", sphere: "sphere", cone: "cone" };
 
 /** れきしの作業のアイコン */
 function icon(f: Feature): IconName {
@@ -165,6 +173,10 @@ function icon(f: Feature): IconName {
       return f.operation === "cut" ? "cut" : "sweep";
     case "loft":
       return f.operation === "cut" ? "cut" : "loft";
+    case "primitive":
+      return f.operation === "cut" ? "cut" : PRIMITIVE_ICONS[f.shape];
+    case "move":
+      return "move";
     default:
       if (f.operation === "cut") return "cut";
       return f.type === "revolve" ? "revolve" : "extrude";

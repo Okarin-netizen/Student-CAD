@@ -8,6 +8,8 @@ import type {
   ExtrudeOperation,
   MirrorFeature,
   PatternFeature,
+  PrimitiveFeature,
+  PrimitiveShape,
   RevolveAxis,
   SketchFeature,
   WorldAxis,
@@ -17,6 +19,8 @@ import { defaultRevolveAxis, isCopyable, type OpFeature } from "./store";
 import { easyWords, featureLabel, pointerWords, term, withFeatureLabels } from "./terms";
 import { planeLabel } from "../doc/planes";
 import { useEscape } from "./useEscape";
+import { PRIMITIVE_LABELS, PRIMITIVE_SHAPES } from "../doc/primitive";
+import { nextName } from "../doc/ids";
 
 interface Props {
   doc: CadDocument;
@@ -66,6 +70,8 @@ const MIRROR_PLANES: { plane: BasePlaneName; label: string }[] = [
 /** 押し出し・回転・角を丸める・対称・ならべるの設定パネル。変えるとすぐ 3D に反映される */
 export function OpPanel({ doc, draft, pro, error, warning, busy, preview, variables, onPreview, onChange, onOk, onCancel }: Props) {
   const [pad, setPad] = useState<Pad | null>(null);
+  // 置く場所・回すの欄は、動かしたことがあるときだけ はじめから ひらく
+  const [placeOpen, setPlaceOpen] = useState(() => draft.type === "primitive" && [draft.x, draft.y, draft.rx, draft.ry, draft.rz].some((v) => v !== 0));
   useEscape(onCancel);
   const idx = doc.features.findIndex((f) => f.id === draft.id);
   const before = doc.features.slice(0, idx < 0 ? undefined : idx);
@@ -73,7 +79,7 @@ export function OpPanel({ doc, draft, pro, error, warning, busy, preview, variab
   const sketches = before.filter((f): f is SketchFeature => f.type === "sketch");
   const copyable = before.filter(isCopyable);
   // まだ立体がないときは「くっつける / けずる」は聞かない(けずるものがないので)
-  const hasBodyBefore = before.some((f) => f.type === "extrude" || f.type === "revolve" || f.type === "loft" || f.type === "sweep");
+  const hasBodyBefore = before.some((f) => f.type === "extrude" || f.type === "revolve" || f.type === "loft" || f.type === "sweep" || f.type === "primitive");
   const title = panelTitle(draft, pro);
 
   /** 数を変える。変数の式は、式で入れたときだけ残す(−・＋ボタンで変えたら外す) */
@@ -249,6 +255,51 @@ export function OpPanel({ doc, draft, pro, error, warning, busy, preview, variab
         </>
       )}
 
+      {draft.type === "primitive" && (
+        <>
+          <Segmented
+            label="形"
+            value={draft.shape}
+            options={PRIMITIVE_SHAPES.map((sh) => ({ value: sh, label: PRIMITIVE_LABELS[sh], testid: `op-shape-${sh}` }))}
+            onChange={(shape) => onChange({ shape, name: renamedPrimitive(draft.name, shape, doc, draft.id) })}
+          />
+          {draft.shape === "box" && (
+            <>
+              {stepper({ label: "はば(X)", field: "width", unit: "mm", step: 1, min: 0.5, max: 10000, testid: "op-width" })}
+              {stepper({ label: "おく行き(Y)", field: "depth", unit: "mm", step: 1, min: 0.5, max: 10000, testid: "op-depth" })}
+            </>
+          )}
+          {draft.shape !== "box" &&
+            stepper({ label: draft.shape === "cone" ? "底の直径" : "直径", field: "diameter", unit: "mm", step: 1, min: draft.shape === "cone" ? 0 : 0.5, max: 10000, testid: "op-diameter" })}
+          {draft.shape === "cone" && stepper({ label: "上の直径(0 でとがる)", field: "diameter2", unit: "mm", step: 1, min: 0, max: 10000, testid: "op-diameter2" })}
+          {draft.shape !== "sphere" && stepper({ label: "高さ(Z)", field: "height", unit: "mm", step: 1, min: 0.5, max: 10000, testid: "op-height" })}
+          {operation(draft.operation)}
+          <details className="op-place" open={placeOpen} onToggle={(e) => setPlaceOpen((e.target as HTMLDetailsElement).open)}>
+            <summary data-testid="op-place">
+              置く場所・回す <small>{placeSummary(draft)}</small>
+            </summary>
+            <p className="plane-hint">置く場所は、立体の底のまん中です。回すときも、そこを中心に回します</p>
+            {stepper({ label: "横(X・赤)", field: "x", unit: "mm", step: 5, min: -10000, max: 10000, testid: "op-x" })}
+            {stepper({ label: "おく(Y・緑)", field: "y", unit: "mm", step: 5, min: -10000, max: 10000, testid: "op-y" })}
+            {stepper({ label: "高さ(Z・青)", field: "z", unit: "mm", step: 5, min: -10000, max: 10000, testid: "op-z" })}
+            {stepper({ label: "X(赤)のまわりに回す", field: "rx", unit: "°", step: 15, min: -360, max: 360, testid: "op-rx" })}
+            {stepper({ label: "Y(緑)のまわりに回す", field: "ry", unit: "°", step: 15, min: -360, max: 360, testid: "op-ry" })}
+            {stepper({ label: "Z(青)のまわりに回す", field: "rz", unit: "°", step: 15, min: -360, max: 360, testid: "op-rz" })}
+          </details>
+        </>
+      )}
+
+      {draft.type === "move" && (
+        <>
+          <p className="plane-hint">それまでに作った立体ぜんぶを、うごかしてから回します(3Dプリンターの台に置く向きを変えるときなど)</p>
+          {stepper({ label: "横(X・赤)にうごかす", field: "dx", unit: "mm", step: 5, min: -10000, max: 10000, testid: "op-dx" })}
+          {stepper({ label: "おく(Y・緑)にうごかす", field: "dy", unit: "mm", step: 5, min: -10000, max: 10000, testid: "op-dy" })}
+          {stepper({ label: "高さ(Z・青)にうごかす", field: "dz", unit: "mm", step: 5, min: -10000, max: 10000, testid: "op-dz" })}
+          <AxisPick label="回す軸(原点を通る)" value={draft.axis} onChange={(axis) => onChange({ axis })} testid="op-axis" />
+          {stepper({ label: "回す角度", field: "angle", unit: "°", step: 15, min: -360, max: 360, testid: "op-angle" })}
+        </>
+      )}
+
       {draft.type === "mirror" && <MirrorFields draft={draft} pro={pro} copyable={copyable} onChange={onChange} />}
 
       {draft.type === "pattern" && (
@@ -301,8 +352,10 @@ export function OpPanel({ doc, draft, pro, error, warning, busy, preview, variab
           initial={pad.value}
           initialExpr={pad.expr}
           variables={variables}
+          allowZero={pad.spec.min === 0}
+          allowNegative={pad.spec.min < 0}
           onSubmit={(v, expr) => {
-            const value = Math.min(pad.spec.max, pad.spec.integer ? Math.round(v) : v);
+            const value = Math.max(pad.spec.min, Math.min(pad.spec.max, pad.spec.integer ? Math.round(v) : v));
             setNumber(pad.spec.field, value, expr);
             setPad(null);
           }}
@@ -311,6 +364,19 @@ export function OpPanel({ doc, draft, pro, error, warning, busy, preview, variab
       )}
     </div>
   );
+}
+
+/** 「X0 Y0 Z10」のように、置く場所と回した角度をまとめて見せる */
+function placeSummary(f: PrimitiveFeature): string {
+  const turn = [f.rx && `X${f.rx}°`, f.ry && `Y${f.ry}°`, f.rz && `Z${f.rz}°`].filter(Boolean).join(" ");
+  return `X${f.x} Y${f.y} Z${f.z}${turn ? ` ・ ${turn}` : ""}`;
+}
+
+/** 形を変えたら、自動でつけた名前(直方体1 など)も合わせる */
+function renamedPrimitive(name: string, shape: PrimitiveShape, doc: CadDocument, selfId: string): string {
+  const auto = new RegExp(`^(${Object.values(PRIMITIVE_LABELS).join("|")})\\d+$`);
+  if (!auto.test(name)) return name;
+  return nextName(PRIMITIVE_LABELS[shape], doc.features.filter((f) => f.id !== selfId).map((f) => f.name));
 }
 
 function panelTitle(draft: OpFeature, pro: boolean): string {
@@ -331,6 +397,10 @@ function panelTitle(draft: OpFeature, pro: boolean): string {
       return term("shell", pro);
     case "sweep":
       return term("sweep", pro);
+    case "primitive":
+      return "基本の立体";
+    case "move":
+      return "うごかす・回す";
   }
 }
 

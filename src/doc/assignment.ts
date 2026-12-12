@@ -32,6 +32,8 @@ export const USE_WORDS: Record<Extract<AssignmentCheck, { kind: "uses" }>["featu
   loft: "つなぐ(ロフト)",
   shell: "くりぬく",
   sweep: "なぞる(スイープ)",
+  primitive: "基本の立体",
+  move: "うごかす・回す",
   text: "文字",
 };
 

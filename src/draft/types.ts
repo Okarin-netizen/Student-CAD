@@ -57,7 +57,38 @@ export interface DraftText extends ShapeBase {
   size: number;
 }
 
-export type DraftShape = DraftLine | DraftCircle | DraftArc | DraftText;
+/**
+ * 長さの寸法(2D-3)。a・b は はかる2点、at は寸法線を置く所。
+ * mode: h = 横の長さ、v = 縦の長さ、aligned = 2点を結ぶ ななめの長さ
+ */
+export interface DraftDim extends ShapeBase {
+  type: "dim";
+  a: Vec2;
+  b: Vec2;
+  at: Vec2;
+  mode: "h" | "v" | "aligned";
+}
+
+/** 円・円弧の寸法(2D-3)。radius なら「R10」、そうでなければ「φ20」。at は数字を置く所 */
+export interface DraftDiaDim extends ShapeBase {
+  type: "dia";
+  c: Vec2;
+  r: number;
+  at: Vec2;
+  radius: boolean;
+}
+
+/** 斜線でぬる(ハッチング。2D-3)。loop は ぬる形のふち。angle は線の向き(度)、pitch は線の間(用紙の mm) */
+export interface DraftHatch extends ShapeBase {
+  type: "hatch";
+  loop: Vec2[];
+  /** 中の穴(円の穴など)。斜線は穴をよける */
+  holes?: Vec2[][];
+  angle: number;
+  pitch: number;
+}
+
+export type DraftShape = DraftLine | DraftCircle | DraftArc | DraftText | DraftDim | DraftDiaDim | DraftHatch;
 export type DraftCurve = DraftLine | DraftCircle | DraftArc;
 
 /** 用紙。いまは A4 の横・縦 */
@@ -87,6 +118,8 @@ export interface DraftDoc {
   orientation: PaperOrientation;
   scale: DraftScale;
   shapes: DraftShape[];
+  /** 表題欄(名前・縮尺・学籍番号・氏名)をつけるか(2D-3。前のファイルにはないので、ないときは つける) */
+  titleBlock?: boolean;
 }
 
 /** 用紙の大きさ(用紙の上の mm) */
@@ -111,7 +144,7 @@ export function paperInWorld(d: Pick<DraftDoc, "orientation" | "scale">): { widt
 export const FRAME_MARGIN = 10;
 
 export function newDraft(name = "図面", orientation: PaperOrientation = "landscape", scale: DraftScale = { paper: 1, real: 1 }): DraftDoc {
-  return { format: "student-cad-draft", version: 1, name, orientation, scale, shapes: [] };
+  return { format: "student-cad-draft", version: 1, name, orientation, scale, shapes: [], titleBlock: true };
 }
 
 const isVec2 = (v: unknown): v is Vec2 => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && Number.isFinite(n));
@@ -130,6 +163,20 @@ function isShape(v: unknown): v is DraftShape {
       return isVec2(s.c) && isNum(s.r) && s.r > 0 && isNum(s.a0) && isNum(s.a1);
     case "text":
       return isVec2(s.at) && typeof s.text === "string" && isNum(s.size) && s.size > 0;
+    case "dim":
+      return isVec2(s.a) && isVec2(s.b) && isVec2(s.at) && (s.mode === "h" || s.mode === "v" || s.mode === "aligned");
+    case "dia":
+      return isVec2(s.c) && isNum(s.r) && s.r > 0 && isVec2(s.at) && typeof s.radius === "boolean";
+    case "hatch":
+      return (
+        Array.isArray(s.loop) &&
+        s.loop.length >= 3 &&
+        s.loop.every(isVec2) &&
+        (s.holes === undefined || (Array.isArray(s.holes) && s.holes.every((h) => Array.isArray(h) && h.every(isVec2)))) &&
+        isNum(s.angle) &&
+        isNum(s.pitch) &&
+        s.pitch > 0
+      );
     default:
       return false;
   }

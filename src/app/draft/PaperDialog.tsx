@@ -11,12 +11,12 @@ import { useEscape } from "../useEscape";
 interface Props {
   title: string;
   okText: string;
-  initial: { orientation: PaperOrientation; scale: DraftScale };
+  initial: { orientation: PaperOrientation; scale: DraftScale; titleBlock: boolean };
   /** 新しく作るときだけ、作品の名前も入れる */
   askName?: boolean;
   /** 上に出す注意(いまの図面を閉じる、など) */
   warning?: string;
-  onOk: (v: { name?: string; orientation: PaperOrientation; scale: DraftScale }) => void;
+  onOk: (v: { name?: string; orientation: PaperOrientation; scale: DraftScale; titleBlock: boolean }) => void;
   onCancel: () => void;
 }
 
@@ -33,6 +33,7 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
   const [orientation, setOrientation] = useState(initial.orientation);
   const [scale, setScale] = useState(initial.scale);
   const [name, setName] = useState("図面");
+  const [titleBlock, setTitleBlock] = useState(initial.titleBlock);
   useEscape(onCancel);
   const same = (a: DraftScale, b: DraftScale) => a.paper === b.paper && a.real === b.real;
 
@@ -70,12 +71,16 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
             })}
           </div>
         </div>
+        <label className="check">
+          <input type="checkbox" checked={titleBlock} onChange={(e) => setTitleBlock(e.target.checked)} data-testid="draft-title-block" />
+          表題欄をつける(図面の名前・尺度・学籍番号と氏名・日付)
+        </label>
         <p className="muted">寸法は いつも実物の mm で入れます。縮尺を変えても、かいた形の大きさ(mm)は変わりません。</p>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel} data-testid="draft-paper-cancel">
             やめる
           </button>
-          <button type="button" className="primary" onClick={() => onOk({ name: askName ? name.trim() || "図面" : undefined, orientation, scale })} data-testid="draft-paper-ok">
+          <button type="button" className="primary" onClick={() => onOk({ name: askName ? name.trim() || "図面" : undefined, orientation, scale, titleBlock })} data-testid="draft-paper-ok">
             {okText}
           </button>
         </div>

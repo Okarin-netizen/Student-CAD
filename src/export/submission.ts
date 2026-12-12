@@ -6,6 +6,7 @@
 // 提出カードはブラウザで開くだけで、先生が作品の大きさ・条件・作り方の順番を見られる。
 
 import type { CheckResult, Measure } from "../doc/assignment";
+import { PRIMITIVE_LABELS, moveSummary } from "../doc/primitive";
 import { fmt } from "../doc/assignment";
 import type { CadDocument, Feature } from "../doc/types";
 import { makeZip } from "./zip";
@@ -111,6 +112,8 @@ const FEATURE_WORDS: Record<Feature["type"], string> = {
   loft: "つなぐ",
   shell: "くりぬく",
   sweep: "なぞる",
+  primitive: "基本の立体",
+  move: "うごかす・回す",
 };
 
 function featureDetail(f: Feature): string {
@@ -133,6 +136,10 @@ function featureDetail(f: Feature): string {
       return `あつさ ${f.thickness}mm ・ 面 ${f.faces.length} こ`;
     case "sweep":
       return f.operation === "cut" ? "けずる" : "くっつける";
+    case "primitive":
+      return `${PRIMITIVE_LABELS[f.shape]} ・ ${f.operation === "cut" ? "けずる" : "くっつける"}`;
+    case "move":
+      return moveSummary(f);
   }
 }
 

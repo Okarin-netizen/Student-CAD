@@ -2057,6 +2057,45 @@ button.danger:disabled {
   flex: none;
 }
 
+/* 1321〜1440px(Chromebook の 1366 など): 「形をおく」を足して1段に入りきらなくなったので、
+   矢印をかくして すき間をつめ、1段のままにする(2段にすると、高さの低い Chromebook で 3D がせまくなる。2026-12-12) */
+@media (max-width: 1440px) {
+  .step-arrow {
+    display: none;
+  }
+
+  .stepbar {
+    gap: 8px;
+  }
+
+  .step {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 6px;
+  }
+}
+
+/* 基本の立体の「置く場所・回す」(ひらくと数の欄が出る) */
+.op-place summary {
+  min-height: var(--touch, 44px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.op-place summary small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.op-place[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 @media (max-width: 1320px) {
   /* ボタンが大きいので、はばが足りないときは2段にならべる(画面の外にはみ出さない) */
   .stepbar {
@@ -3455,6 +3494,95 @@ button.template.primary small {
 .draft-actions button {
   flex: none;
   white-space: nowrap;
+}
+
+/* 道具の組(かく / なおす)の切りかえ。道具とまちがえないよう、ひとまとめのわくに入れる */
+.draft-groups {
+  display: flex;
+  flex: none;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-right: 6px;
+}
+
+.draft-groups button {
+  border: none;
+  border-radius: 0;
+  min-height: 54px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
+.draft-groups button + button {
+  border-left: var(--bw) solid var(--line);
+}
+
+.draft-groups button.active {
+  background: var(--text);
+  color: #fff;
+}
+
+/* 寸法・斜線(細い線)。寸法は三角定規のみどりではなく墨にする(印刷と同じ見た目) */
+.dr-dim-line,
+.dr-hatch-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.dr-arrow {
+  fill: var(--text);
+}
+
+.dr-dim-text {
+  fill: var(--text);
+  font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+.dr-anno.selected .dr-dim-line,
+.dr-anno.selected .dr-hatch-line {
+  stroke: var(--sk-selected);
+}
+
+.dr-anno.selected .dr-arrow,
+.dr-anno.selected .dr-dim-text {
+  fill: var(--sk-selected);
+}
+
+.dr-anno.preview .dr-dim-line {
+  stroke: var(--accent);
+}
+
+/* はかった所 */
+.dr-measure {
+  stroke: var(--sk-selected);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.dr-measure-area {
+  fill: #e8590c26;
+  stroke: var(--sk-selected);
+  stroke-width: 2;
+}
+
+.draft-choice {
+  flex: none;
+  display: flex;
+}
+
+/* かこんでえらぶ の四角 */
+.dr-box {
+  fill: #0f735614;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.draft-round-mode {
+  flex: none;
+  grid-template-columns: auto auto;
 }
 
 /* 用紙と縮尺の画面 */
