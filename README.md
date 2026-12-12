@@ -50,7 +50,8 @@
 - **閉じていない線を知らせる**: 絵が立体にならないとき、原因の場所(つながっていない はし・線のとちゅうの はし・分かれ道・交差)を赤い印で見せる。すき間の小さい はしは「はしを つなぐ」で閉じられる
 
 2026-12-12 追加:
-- **2D製図**: トップページの「2Dの図面をかく」から。A4 の用紙に縮尺(2:1〜1:10)を決めて、線・長方形・円・円弧・多角形・文字を、太い線・細い線・かくれ線・中心線でかく。はし・まんなか・中心・交点・目もりに吸いつき、長さ・角度・直径は数でも入れられる。印刷(PDF)・SVG・DXF(実物の mm。Jw_cad などで開ける)に出せる。道具の考え方は Jw_cad を参考にした
+- **2D製図**: トップページの「2Dの図面をかく」から。A4 の用紙に縮尺(2:1〜1:10)を決めて、線・長方形・円・円弧・多角形・文字を、太い線・細い線・かくれ線・中心線でかく。はし・まんなか・中心・交点・目もりに吸いつき、長さ・角度・直径は数でも入れられる。平行にうつす・のばす・角をつなぐ などで なおし、寸法・斜線・表題欄で しあげる。印刷(PDF)・SVG・DXF(実物の mm。Jw_cad などで開ける)に出せ、DXF を読みこむことも、図面を 3D の絵にうつすこともできる。道具の考え方は Jw_cad を参考にした
+- **基本の立体**: 手順の帯の「形をおく」から、直方体・円柱・球・円すいを大きさの数で置く(けずると穴に)。置く場所と回す角度も数で変えられる。「そのほか」→「うごかす・回す」で立体ぜんぶの向きを変えられる
 - **作品について**: 「ファイル」の中。材料(木・アクリル・PLA の色)をえらぶと立体の見た目と図面の材料が変わる。「だれが・何に使う」「工夫した点」のメモは提出カードにのる
 
 ほかに、作業のれきし(あとから寸法をなおすと形が作り直される)、もどす/やりなおす、
@@ -81,12 +82,12 @@
 | `main.tsx` | 入り口。`?bench` をつけるとフェーズ0の計測ページ(`bench/`)になる。ふつうはトップページ(`app/TopPage.tsx`)から始まり、`?cad` をつけると作業画面から始まる |
 | `app/` | 画面(React)。`App.tsx` が全体、`store.ts` が画面の状態と「もどす」、`useCadEngine.ts` が起動の準備、`useAutoSave.ts` が自動保存、`TopPage.tsx` がトップページ、`terms.ts` が画面の言葉(ふだんの言葉と専門用語)、`tips.ts` がボタンの説明、`appInfo.ts` がアプリの名前・作った人・版、ほかは部品(メニュー・パネル・ダイアログ) |
 | `app/ar/` | ARで見る: AR 用の立体と USDZ を作る(`arModel.ts`)、端末に合わせた開き方(`arSupport.ts`・`quickLook.ts`・`webxrAr.ts`)、マーカーAR(`aruco.ts`・`markerTracker.ts`・`markerSheet.ts`) |
-| `draft/` | 2D製図の計算(React を使わない): 図面の形(`types.ts`)・交点と吸いつき(`geometry.ts`)・図形を作る(`edit.ts`)・SVG と DXF(`exportDraft.ts`) |
-| `app/draft/` | 2D製図の画面: 上の帯とファイル(`DraftApp.tsx`)・道具と用紙(`DraftEditor.tsx`)・用紙と縮尺(`PaperDialog.tsx`)・もどす(`draftStore.ts`) |
+| `draft/` | 2D製図の計算(React を使わない): 図面の形(`types.ts`)・交点と吸いつき(`geometry.ts`)・図形を作る(`edit.ts`)・なおす道具(`modify.ts`)・寸法と斜線(`annotate.ts`)・かこまれた所(`regions.ts`)・SVG と DXF(`exportDraft.ts`・`dxfImport.ts`)・3D の絵へ(`to3d.ts`) |
+| `app/draft/` | 2D製図の画面: 上の帯とファイル(`DraftApp.tsx`)・道具と用紙(`DraftEditor.tsx`)・道具の一覧(`draftTools.ts`)・なおす操作(`useModify.ts`)・しあげる操作(`useFinish.ts`)・用紙と縮尺(`PaperDialog.tsx`)・もどす(`draftStore.ts`) |
 | `app/sketch/` | スケッチの画面(`SketchEditor.tsx`)、道具の一覧と案内の言葉(`tools.ts`)、画面の座標・下がきの計算 |
 | `doc/` | 設計図(作品ファイル)のデータの形(`types.ts`)、基準面、式と変数、課題とひな形、作業のつながり |
 | `sketch/` | スケッチの計算: 拘束の計算(planegcs)、線や寸法を足す、閉じた形をさがす(`profiles.ts`)、閉じていない はし・交差をさがす(`sketchCheck.ts`) |
-| `kernel/` | 立体の計算(OpenCascade): 設計図から立体を作り直す(`rebuild.ts`)、図面用に立体を見た線(`projection.ts`) |
+| `kernel/` | 立体の計算(OpenCascade): 設計図から立体を作り直す(`rebuild.ts`)、基本の立体と うごかす・回す(`primitives.ts`)、図面用に立体を見た線(`projection.ts`) |
 | `drawing/` | 図面(用紙・寸法・表題欄)を組み立てて、SVG・DXF にする |
 | `export/` | 3MF・提出用 ZIP を作る |
 | `worker/` | 重い計算を画面とは別に動かす Web Worker |

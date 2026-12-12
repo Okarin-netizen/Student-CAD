@@ -24,7 +24,8 @@ export const TIPS: Record<string, string> = {
   "new-extrude": "かいた形を まっすぐ持ち上げて立体にします。「けずる」にすると穴やみぞを作れます",
   "new-revolve": "かいた形を、軸のまわりにぐるっと回して立体にします(コップ・こま・びん)",
   "new-fillet": "立体の角(辺)をえらんで、丸めたり ななめに切り落としたりします",
-  "open-more": "対称にする・ならべる・つなぐ・なぞる・くりぬく など、そのほかの作業",
+  "open-more": "対称にする・ならべる・つなぐ・なぞる・くりぬく・うごかす など、そのほかの作業",
+  "open-primitive": "絵をかかずに、直方体・円柱・球・円すいを 大きさの数で置く",
   "open-export": "3Dプリンターや ほかの CAD で使うファイル(STL・3MF・STEP)に書き出します",
   "open-drawing": "立体から図面(第三角法・等角図・キャビネット図)をかいて、印刷・PDF・DXF で出します",
   "open-submit": "作品・STL・図面・絵をまとめた提出用ファイル(ZIP)を作ります",
@@ -70,6 +71,13 @@ export const TIPS: Record<string, string> = {
   "draft-delete-selected": "えらんだ線・円・文字をけします",
   "draft-print": "用紙の大きさのまま印刷します。PDF にも保存できます",
   "draft-svg": "図面を SVG(きれいな絵のファイル)で保存します",
+  "draft-xform-move": "えらんだ線を、もとの点 → 先の点 の順にタップして うごかします",
+  "draft-xform-copy": "えらんだ線の写しを、もとの点 → 先の点 の順にタップして作ります",
+  "draft-xform-rotate": "えらんだ線を、中心の点をタップして、角度を入れて回します",
+  "draft-xform-mirror": "えらんだ線の写しを、鏡にする線の反対側に作ります(左右対称の形に)",
+  "draft-round-round": "角を円弧で丸めます",
+  "draft-round-chamfer": "角を ななめに切り落とします(面取り)",
+  "draft-modify-cancel": "とちゅうまでの操作をやめます",
   "draft-dxf": "図面を DXF(実物の mm)で保存します。Jw_cad・レーザー加工機のソフトなどで開けます",
 };
 

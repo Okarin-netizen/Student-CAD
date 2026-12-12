@@ -22,6 +22,8 @@ interface Props {
   onCancel: () => void;
   /** 0 を許すか(角度など) */
   allowZero?: boolean;
+  /** マイナスの数も許すか(置く場所・回す角度など。2026-12-12) */
+  allowNegative?: boolean;
   /** 変数(あれば、名前のボタンを出す) */
   variables?: PadVariable[];
 }
@@ -29,7 +31,7 @@ interface Props {
 const KEYS = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "⌫", "＋"];
 
 /** 寸法を入れる大きな数字キーパッド。「25/2」のような計算式や、変数の名前も入れられる */
-export function NumberPad({ title, unit, initial, initialExpr, onSubmit, onCancel, allowZero, variables = [] }: Props) {
+export function NumberPad({ title, unit, initial, initialExpr, onSubmit, onCancel, allowZero, allowNegative, variables = [] }: Props) {
   const [text, setText] = useState(initialExpr ?? String(Math.round(initial * 100) / 100));
   const [fresh, setFresh] = useState(true);
   useEscape(onCancel);
@@ -40,7 +42,7 @@ export function NumberPad({ title, unit, initial, initialExpr, onSubmit, onCance
   // 0.001 mm より細かい数は丸める。丸めたあとの数で確かめる(0.0001 が 0 になって通ってしまわないように)
   const value = raw == null ? null : Math.round(raw * 1000) / 1000;
   const usesVariable = namesIn(normalized).length > 0;
-  const valid = value != null && (allowZero ? value >= 0 : value > 0);
+  const valid = value != null && (allowNegative || (allowZero ? value >= 0 : value > 0));
 
   useEffect(() => {
     inputRef.current?.select();
@@ -50,7 +52,9 @@ export function NumberPad({ title, unit, initial, initialExpr, onSubmit, onCance
     if (k === "⌫") {
       setText((t) => (fresh ? "" : t.slice(0, -1)));
     } else {
-      setText((t) => (fresh && /[0-9.]/.test(k) ? k : t + k));
+      // マイナスを許すときは、はじめに「−」を押すと マイナスの数を入れはじめる
+      const startsNumber = /[0-9.]/.test(k) || (allowNegative && k === "−");
+      setText((t) => (fresh && startsNumber ? k : t + k));
     }
     setFresh(false);
   };

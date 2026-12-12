@@ -5,7 +5,11 @@
 // トップページの「2Dの図面をかく」から開く。3D の作品とは別の作品として、この端末に自動で保存する。
 
 import { useEffect, useRef, useState } from "react";
-import { draftToDXF, draftToSVG } from "../../draft/exportDraft";
+import { draftFromDxf } from "../../draft/dxfImport";
+import { draftToDXF, draftToSVG, type TitleInfo } from "../../draft/exportDraft";
+import { draftToSketch, type SketchShapes } from "../../draft/to3d";
+import type { DraftShape } from "../../draft/types";
+import { authorLabel, readDeviceAuthor } from "../author";
 import { isDraftDoc, newDraft, scaleLabel, type DraftDoc, type LineKind } from "../../draft/types";
 import { docFileName } from "../../util/fileName";
 import { DropMenu, type MenuItem } from "../DropMenu";
@@ -21,12 +25,20 @@ interface Props {
   /** トップページの「ファイルをひらく」で えらんだ図面(なければ、保存してある図面を開く) */
   initial?: DraftDoc | null;
   onTop: () => void;
+  /** 2D の形を 3D の絵(スケッチ)として送る(2D-3) */
+  onTo3D: (sketch: SketchShapes) => void;
 }
 
 /** 2D 図面の作品ファイルの拡張子 */
 export const DRAFT_EXT = "draft.json";
 
-export function DraftApp({ initial, onTop }: Props) {
+/** 表題欄の日付(例 "2026/12/12") */
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function DraftApp({ initial, onTop, onTo3D }: Props) {
   const doc = useDraft((s) => s.doc);
   const canUndo = useDraft((s) => s.past.length > 0);
   const canRedo = useDraft((s) => s.future.length > 0);
@@ -86,14 +98,24 @@ export function DraftApp({ initial, onTop }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // ---- 表題欄(学籍番号・氏名は、3D の図面・提出で入れたものを使う) ----
+  const info: TitleInfo = { author: authorLabel(readDeviceAuthor()), date: today() };
+
+  // ---- 3D にする ----
+  const to3D = (shapes: DraftShape[]) => {
+    const sk = draftToSketch(shapes);
+    if (!sk) return toast("3D にできる線(太い線・細い線の 線・円・円弧)がありません", "error");
+    onTo3D(sk);
+  };
+
   // ---- ファイル ----
   const saveFile = () => downloadFile(JSON.stringify(doc, null, 1), docFileName(doc.name, DRAFT_EXT), "application/json");
   const exportSVG = () => {
-    downloadFile(draftToSVG(doc), docFileName(doc.name, "svg"), "image/svg+xml");
+    downloadFile(draftToSVG(doc, info), docFileName(doc.name, "svg"), "image/svg+xml");
     toast("SVG で保存しました");
   };
   const exportDXF = () => {
-    downloadFile(draftToDXF(doc), docFileName(doc.name, "dxf"), "application/dxf");
+    downloadFile(draftToDXF(doc, true, info), docFileName(doc.name, "dxf"), "application/dxf");
     toast("DXF で保存しました。Jw_cad などで開けます(大きさは実物の mm)");
   };
   const print = () => {
@@ -112,6 +134,15 @@ export function DraftApp({ initial, onTop }: Props) {
     window.print();
   };
   const openFile = async (file: File) => {
+    // DXF(Jw_cad などで書き出したもの)は、新しい図面として読む(2D-3)
+    if (/\.dxf$/i.test(file.name)) {
+      const { doc: d, skipped } = draftFromDxf(await file.text(), file.name.replace(/\.dxf$/i, ""));
+      if (!d.shapes.length) return toast("この DXF から読める線がありませんでした", "error");
+      if (skipped) toast(`読めなかったもの(寸法・ブロックなど)が ${skipped} こ ありました`);
+      if (doc.shapes.length > 0) setPendingOpen(d);
+      else applyOpen(d);
+      return;
+    }
     let d: unknown;
     try {
       d = JSON.parse(await file.text());
@@ -131,11 +162,12 @@ export function DraftApp({ initial, onTop }: Props) {
   const fileMenu: MenuItem[] = [
     { id: "draft-file-top", icon: "home", label: "トップページへ", run: onTop },
     { id: "draft-file-new", icon: "blank", label: "新しく作る", desc: "用紙と縮尺をえらんで、白紙から", run: () => setDialog("new") },
-    { id: "draft-file-open", icon: "open", label: "ファイルをひらく", desc: "保存した図面(.draft.json)", run: () => fileRef.current?.click() },
+    { id: "draft-file-open", icon: "open", label: "ファイルをひらく", desc: "保存した図面(.draft.json)・DXF", run: () => fileRef.current?.click() },
     { id: "draft-file-save", icon: "save", label: "ファイルに保存", desc: "あとで続きをかける", run: saveFile },
     { id: "draft-print", icon: "print", label: "印刷 / PDF", desc: `A4 ${doc.orientation === "landscape" ? "横" : "縦"}・${scaleLabel(doc.scale)}`, run: print },
     { id: "draft-svg", icon: "drawing", label: "SVG で保存", desc: "きれいな絵のファイル", run: exportSVG },
     { id: "draft-dxf", icon: "export", label: "DXF で保存", desc: "Jw_cad・レーザー加工機などで開く", run: exportDXF },
+    { id: "draft-to3d", icon: "extrude", label: "3D にする", desc: "太い線・細い線の形を、3D の絵にして押し出す", run: () => to3D(doc.shapes) },
   ];
 
   const saveState = !loaded ? "busy" : savedDoc === doc ? "saved" : "saving";
@@ -181,7 +213,7 @@ export function DraftApp({ initial, onTop }: Props) {
           <input
             ref={fileRef}
             type="file"
-            accept=".json,application/json"
+            accept=".json,.dxf,application/json"
             hidden
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -192,10 +224,10 @@ export function DraftApp({ initial, onTop }: Props) {
         </div>
       </header>
 
-      <main className="workspace">{loaded && <DraftEditor doc={doc} tool={tool} setTool={setTool} lineKind={lineKind} setLineKind={setLineKind} />}</main>
+      <main className="workspace">{loaded && <DraftEditor doc={doc} tool={tool} setTool={setTool} lineKind={lineKind} setLineKind={setLineKind} onTo3D={to3D} />}</main>
 
       {/* 印刷するときだけ出る紙(画面では かくれている) */}
-      <div className={`sheet-print draft-print ${doc.orientation}`} dangerouslySetInnerHTML={{ __html: draftToSVG(doc) }} />
+      <div className={`sheet-print draft-print ${doc.orientation}`} dangerouslySetInnerHTML={{ __html: draftToSVG(doc, info) }} />
 
       {dialog === "new" && (
         <PaperDialog
@@ -203,9 +235,9 @@ export function DraftApp({ initial, onTop }: Props) {
           okText="この用紙でかく"
           askName
           warning={doc.shapes.length > 0 ? `いまの図面「${doc.name}」は閉じます。残したいときは、先に「ファイル」→「ファイルに保存」してください。` : undefined}
-          initial={{ orientation: "landscape", scale: { paper: 1, real: 1 } }}
-          onOk={({ name, orientation, scale }) => {
-            replaceDraft(newDraft(name, orientation, scale));
+          initial={{ orientation: "landscape", scale: { paper: 1, real: 1 }, titleBlock: true }}
+          onOk={({ name, orientation, scale, titleBlock }) => {
+            replaceDraft({ ...newDraft(name, orientation, scale), titleBlock });
             setDialog(null);
           }}
           onCancel={() => setDialog(null)}
@@ -215,9 +247,9 @@ export function DraftApp({ initial, onTop }: Props) {
         <PaperDialog
           title="用紙と縮尺"
           okText="変える"
-          initial={doc}
-          onOk={({ orientation, scale }) => {
-            commitDraft({ ...doc, orientation, scale });
+          initial={{ orientation: doc.orientation, scale: doc.scale, titleBlock: doc.titleBlock !== false }}
+          onOk={({ orientation, scale, titleBlock }) => {
+            commitDraft({ ...doc, orientation, scale, titleBlock });
             setDialog(null);
           }}
           onCancel={() => setDialog(null)}

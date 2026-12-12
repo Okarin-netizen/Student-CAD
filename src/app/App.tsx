@@ -43,6 +43,8 @@ import {
   startPattern,
   startLoft,
   startShell,
+  startPrimitive,
+  startMove,
   startSweep,
   startRevolve,
   startPickPlane,
@@ -305,13 +307,22 @@ export function App() {
     { id: "file-about", icon: "help", label: "このアプリについて", run: () => setDialog("about") },
   ];
 
-  /** 「そのほか」の作業(対称・ならべる・つなぐ・なぞる・くりぬく) */
+  /** 基本の立体(2026-12-12) */
+  const primitiveMenu: MenuItem[] = [
+    { id: "new-box", icon: "cube", label: "直方体", desc: "はこの形。板や台に", run: () => startPrimitive("box") },
+    { id: "new-cylinder", icon: "cylinder", label: "円柱", desc: "つつの形。けずると丸い穴に", run: () => startPrimitive("cylinder") },
+    { id: "new-sphere", icon: "sphere", label: "球", desc: "ボールの形", run: () => startPrimitive("sphere") },
+    { id: "new-cone", icon: "cone", label: "円すい", desc: "とがった形。上の直径を入れると台の形", run: () => startPrimitive("cone") },
+  ];
+
+  /** 「そのほか」の作業(対称・ならべる・つなぐ・なぞる・くりぬく・うごかす) */
   const moreMenu: MenuItem[] = [
     { id: "new-mirror", icon: "mirror", label: term("mirror", pro), desc: "立体を鏡に写して、左右対称などにする", run: startMirror },
     { id: "new-pattern", icon: "pattern", label: term("pattern", pro), desc: "穴などを、まっすぐや円のまわりにならべる", run: startPattern },
     { id: "new-loft", icon: "loft", label: term("loft", pro), desc: "高さのちがう面にかいた形を、なめらかにつなぐ", run: startLoft },
     { id: "new-sweep", icon: "sweep", label: term("sweep", pro), desc: "断面の形を、線(道すじ)にそって動かす(取っ手・パイプ・リング)", run: startSweep },
     { id: "new-shell", icon: "shell", label: term("shell", pro), desc: "面を1つ取りのぞいて、中をからにする(ペン立て・コップ)", run: startShell },
+    { id: "new-move", icon: "move", label: "うごかす・回す", desc: "立体ぜんぶを うごかしたり回したりする(台に置く向きを変える)", run: startMove },
   ];
 
   const exportMenu: MenuItem[] = [
@@ -514,9 +525,14 @@ export function App() {
 
       {mode === "model" && (
         <StepBarRow nextKey={guide.next}>
-          <button type="button" {...stepProps("sketch", startPickPlane)} data-testid="new-sketch">
-            <span className="step-num">1</span><Icon name="sketch" /> {term("newSketch", pro)}
-          </button>
+          <div className="step-group">
+            <span className="step-num">1</span>
+            <button type="button" {...stepProps("sketch", startPickPlane)} data-testid="new-sketch">
+              <Icon name="sketch" /> {term("newSketch", pro)}
+            </button>
+            {/* 絵をかかずに、直方体・円柱などを数で置く(2026-12-12) */}
+            <DropMenu icon="cube" label="形をおく" testId="open-primitive" buttonClass="step" menuLabel="基本の立体" menuClass="more-menu" items={primitiveMenu} closeKey={mode} />
+          </div>
           <span className="step-arrow" aria-hidden>
             <Icon name="chevron" />
           </span>
@@ -586,6 +602,15 @@ export function App() {
           onTop={() => {
             setDraft(null);
             setAtTop(true);
+          }}
+          onTo3D={(sk) => {
+            // 2D の形を、3D の「上の面」の絵として開く。生徒は形を見て「かけた!」を押し、そのまま押し出す
+            setDraft(null);
+            setAtTop(false);
+            cancelMode();
+            startSketch({ kind: "base", name: "top" });
+            previewSketch(sk);
+            toast("2D の形を、上の面の絵にしました。「かけた!」を押すと、立体にできます");
           }}
         />
       )}

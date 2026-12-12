@@ -33,6 +33,9 @@ export type IconName =
   | "assignment"
   | "print"
   | "cube"
+  | "cylinder"
+  | "sphere"
+  | "cone"
   | "layers"
   | "check"
   | "alert"
@@ -66,7 +69,19 @@ export type IconName =
   | "home"
   | "erase"
   | "fit"
-  | "draft";
+  | "draft"
+  | "offset"
+  | "trim"
+  | "corner"
+  | "cut2"
+  | "midline"
+  | "divide"
+  | "move"
+  | "copy"
+  | "rotate"
+  | "boxsel"
+  | "hatch"
+  | "measure";
 
 const PATHS: Record<IconName, string> = {
   sketch: "M3 21h4L19 9l-4-4L3 17z M13 7l4 4",
@@ -96,6 +111,9 @@ const PATHS: Record<IconName, string> = {
   assignment: "M9 4h6v3H9z M7 5H5v16h14V5h-2 M8 12l2 2 4-4 M8 17h8",
   print: "M7 9V3h10v6 M7 17H4v-8h16v8h-3 M7 14h10v7H7z",
   cube: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5",
+  cylinder: "M5 6a7 3 0 1014 0a7 3 0 10-14 0 M5 6v12a7 3 0 0014 0V6",
+  sphere: "M3 12a9 9 0 1018 0a9 9 0 10-18 0 M3 12a9 3.5 0 0018 0",
+  cone: "M12 3L4 18a8 3 0 0016 0z",
   layers: "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5",
   check: "M5 12l5 5 9-10",
   alert: "M12 4l9 16H3z M12 10v4 M12 17h.01",
@@ -132,6 +150,19 @@ const PATHS: Record<IconName, string> = {
   erase: "M8 20h12 M4 15l9-9 6 6-8 8H8z M9 10l6 6",
   fit: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8 8h8v8H8z",
   draft: "M4 20V4l16 16z M8 16v-4l4 4z M4 8h2 M4 12h2",
+  // 2D製図の なおす道具(2026-12-12)
+  offset: "M4 16L16 4 M8 20L20 8",
+  trim: "M4 12h11 M15 12l-3-3 M15 12l-3 3 M19 4v16",
+  corner: "M4 20V6a2 2 0 012-2h14",
+  cut2: "M3 12h5 M16 12h5 M10 8l4 8 M14 8l-4 8",
+  midline: "M4 5h16 M4 19h16 M3 12h3 M9 12h2 M14 12h2 M19 12h2",
+  divide: "M3 12h18 M3 9v6 M9 10v4 M15 10v4 M21 9v6",
+  move: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3",
+  copy: "M8 8h12v12H8z M4 16V4h12",
+  rotate: "M20 12a8 8 0 11-2.3-5.7 M20 4v4h-4",
+  hatch: "M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8",
+  measure: "M3 17L17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2",
+  boxsel: "M4 4h3 M10 4h4 M17 4h3v3 M20 10v4 M20 17v3h-3 M14 20h-4 M7 20H4v-3 M4 14v-4 M4 7V4",
   ar: "M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M12 7l5 2.8v5.4L12 18l-5-2.8V9.8z M12 12.6l5-2.8 M12 12.6V18 M12 12.6L7 9.8",
 };
 

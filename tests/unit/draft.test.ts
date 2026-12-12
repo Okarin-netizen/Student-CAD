@@ -127,7 +127,7 @@ describe("書き出し", () => {
   });
 
   it("DXF は実物の mm で、線の種類ごとの画層・日本語の文字", () => {
-    const dxf = draftToDXF(d);
+    const dxf = draftToDXF({ ...d, titleBlock: false });
     const lines = dxf.split("\r\n");
     expect(lines.filter((l) => l === "LINE")).toHaveLength(4 + 1 + 4); // 長方形 + 中心線 + わく
     expect(lines.filter((l) => l === "CIRCLE")).toHaveLength(1);

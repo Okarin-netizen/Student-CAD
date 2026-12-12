@@ -281,10 +281,65 @@ export interface ShellFeature {
   exprs?: NumberExprs;
 }
 
+/** 基本の立体の形(2026-12-12 追加) */
+export type PrimitiveShape = "box" | "cylinder" | "sphere" | "cone";
+
+/**
+ * 基本の立体を置く(2026-12-12 追加)。絵をかかずに、直方体・円柱・球・円すいを数で作る。
+ * 置く場所(x, y, z)は立体の「底のまん中」。回す角度は X → Y → Z の順に、底のまん中を中心に回す。
+ * width/depth は直方体、diameter は円柱・球・円すいの底、diameter2 は円すいの上(0 ならとがる)。
+ */
+export interface PrimitiveFeature {
+  id: Id;
+  type: "primitive";
+  name: string;
+  shape: PrimitiveShape;
+  width: number;
+  depth: number;
+  height: number;
+  diameter: number;
+  diameter2: number;
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  operation: ExtrudeOperation;
+  exprs?: NumberExprs;
+}
+
+/**
+ * うごかす・回す(2026-12-12 追加)。それまでの立体ぜんぶを、うごかしてから、原点を通る軸のまわりに回す。
+ * 3Dプリンターの台に置く向きを変えるときなどに使う。
+ */
+export interface MoveFeature {
+  id: Id;
+  type: "move";
+  name: string;
+  dx: number;
+  dy: number;
+  dz: number;
+  axis: WorldAxis;
+  angle: number;
+  exprs?: NumberExprs;
+}
+
 /** スケッチを使って立体を作る作業 */
 export type ProfileFeature = ExtrudeFeature | RevolveFeature;
 
-export type Feature = SketchFeature | ExtrudeFeature | RevolveFeature | FilletFeature | MirrorFeature | PatternFeature | LoftFeature | ShellFeature | SweepFeature;
+export type Feature =
+  | SketchFeature
+  | ExtrudeFeature
+  | RevolveFeature
+  | FilletFeature
+  | MirrorFeature
+  | PatternFeature
+  | LoftFeature
+  | ShellFeature
+  | SweepFeature
+  | PrimitiveFeature
+  | MoveFeature;
 
 /**
  * 変数(名前のついた数)。寸法やあつさに名前で使える。
