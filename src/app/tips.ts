@@ -58,6 +58,19 @@ export const TIPS: Record<string, string> = {
   "drawing-svg": "図面を SVG(きれいな絵のファイル)で保存します",
   "drawing-dxf": "図面を DXF で保存します。ほかの CAD でひらけます",
   "drawing-laser": "上から見た形を 1:1 の DXF にします。レーザー加工機のソフトでひらけます",
+  // 2D製図(2026-12-12)
+  "top-draft": "用紙(A4)に、線・円・文字で 2D の図面をかきます。3D の作品とは別に保存されます",
+  "draft-go-top": "トップページへもどります。図面は自動で保存されているので、「2Dの図面をかく」で続けられます",
+  "draft-undo": "1つ前の状態にもどします(Ctrl+Z)",
+  "draft-redo": "もどした作業を やりなおします(Ctrl+Y)",
+  "draft-file-menu": "トップページへもどる・新しく作る・ひらく・保存・印刷(PDF)・SVG・DXF",
+  "draft-number": "長さ・直径などを、数字で入れて決めます。向きは、いま指(マウス)がある方になります",
+  "draft-line-end": "続けてかいている線を、ここで終わりにします",
+  "draft-pending-cancel": "置いた点をやめて、かき直します",
+  "draft-delete-selected": "えらんだ線・円・文字をけします",
+  "draft-print": "用紙の大きさのまま印刷します。PDF にも保存できます",
+  "draft-svg": "図面を SVG(きれいな絵のファイル)で保存します",
+  "draft-dxf": "図面を DXF(実物の mm)で保存します。Jw_cad・レーザー加工機のソフトなどで開けます",
 };
 
 /** 要素の説明。data-tip、なければ data-testid から探す */

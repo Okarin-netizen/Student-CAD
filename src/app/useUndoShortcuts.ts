@@ -16,6 +16,8 @@ export function useUndoShortcuts() {
       if (document.querySelector(".dialog-backdrop")) return;
       // トップページが出ている間も、うしろの作品を変えない(2026-11-25)
       if (document.querySelector(".top-page")) return;
+      // 2D製図の画面には、2D 用の「もどす」がある(DraftApp.tsx)。2026-12-12
+      if (document.querySelector(".draft-app")) return;
       if (!(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) {

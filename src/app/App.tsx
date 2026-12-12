@@ -11,7 +11,9 @@ import { dist3 } from "../math/vec";
 import type { CadClient } from "./cadClient";
 import { OpPanel } from "./OpPanel";
 import { FeatureTree } from "./FeatureTree";
-import { downloadFile, isDoc } from "./persist";
+import { downloadFile, isDoc, loadDraft } from "./persist";
+import { isDraftDoc, type DraftDoc } from "../draft/types";
+import { DraftApp } from "./draft/DraftApp";
 import { docFileName } from "../util/fileName";
 import { SketchEditor } from "./sketch/SketchEditor";
 import {
@@ -95,6 +97,16 @@ export function App() {
   const pro = s.proTerms;
   // トップページを出しているか(2026-11-25)。作業画面は うしろで準備を進めておく
   const [atTop, setAtTop] = useState(startsAtTop);
+  /**
+   * 2D製図の画面を出しているか(2026-12-12)。initial はトップページの「ファイルをひらく」で えらんだ図面。
+   * 3D の作品とは別の作品なので、3D の作業画面はそのまま うしろに残す。
+   */
+  const [draft, setDraft] = useState<{ initial?: DraftDoc } | null>(null);
+  /** この端末に保存してある 2D の図面の名前(トップページの「2Dの図面をかく」に出す) */
+  const [savedDraft, setSavedDraft] = useState<string | null>(null);
+  useEffect(() => {
+    if (atTop) void loadDraft().then((d) => setSavedDraft(d && d.shapes.length > 0 ? d.name : null));
+  }, [atTop]);
 
   // ---- 形の計算: 設計図(編集中のものを含む)が変わるたびに Worker へ ----
   // 角を丸める辺・くりぬく面をえらんでいる間は、えらんだものが変わっても見せる形は同じなので、計算し直さない
@@ -225,6 +237,12 @@ export function App() {
       doc = JSON.parse(await file.text());
     } catch {
       doc = null;
+    }
+    // 2D の図面ファイルなら、2D製図の画面で開く(2026-12-12)
+    if (isDraftDoc(doc)) {
+      setAtTop(false);
+      setDraft({ initial: doc });
+      return;
     }
     if (!isDoc(doc)) return toast("このファイルは開けませんでした", "error");
     // いまの作品に作業があれば、閉じてよいか確かめる(だまって入れかわり、「もどす」でももどせなかった。2026-11-21)
@@ -554,6 +572,21 @@ export function App() {
           onNew={newFromTop}
           onOpenFile={() => fileRef.current?.click()}
           onAbout={() => setDialog("about")}
+          onDraft={() => {
+            setAtTop(false);
+            setDraft({});
+          }}
+          savedDraft={savedDraft}
+        />
+      )}
+
+      {draft && (
+        <DraftApp
+          initial={draft.initial}
+          onTop={() => {
+            setDraft(null);
+            setAtTop(true);
+          }}
         />
       )}
 
