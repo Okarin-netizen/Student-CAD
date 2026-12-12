@@ -3115,6 +3115,46 @@ button.template.primary small {
   white-space: nowrap;
 }
 
+/* 道具の組(かく / なおす)の切りかえ。道具とまちがえないよう、ひとまとめのわくに入れる */
+.draft-groups {
+  display: flex;
+  flex: none;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-right: 6px;
+}
+
+.draft-groups button {
+  border: none;
+  border-radius: 0;
+  min-height: 54px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
+.draft-groups button + button {
+  border-left: var(--bw) solid var(--line);
+}
+
+.draft-groups button.active {
+  background: var(--text);
+  color: #fff;
+}
+
+/* かこんでえらぶ の四角 */
+.dr-box {
+  fill: #0f735614;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.draft-round-mode {
+  flex: none;
+  grid-template-columns: auto auto;
+}
+
 /* 用紙と縮尺の画面 */
 .scale-list {
   display: grid;

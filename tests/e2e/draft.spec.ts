@@ -161,3 +161,120 @@ test("指で: タップで点を置き、指を置いたまま動かすと大き
   await page.touchscreen.tap(box.x + 500, box.y + 350);
   await expect(canvas).toHaveAttribute("data-shapes", "4");
 });
+
+// ---- 2D-2 なおす(2026-12-12) ----
+
+/** かいた線の n 本目の、t の位置(0=はし a、1=はし b)の画面の点 */
+async function onLine(page: Page, n: number, t: number) {
+  const l = page.getByTestId("draft-canvas").locator('line[data-type="line"]').nth(n);
+  const [x1, y1, x2, y2] = await Promise.all(["x1", "y1", "x2", "y2"].map((a) => l.getAttribute(a).then(Number)));
+  const box = (await page.getByTestId("draft-canvas").boundingBox())!;
+  return { x: box.x + x1 + (x2 - x1) * t, y: box.y + y1 + (y2 - y1) * t };
+}
+const clickAt = (page: Page, p: { x: number; y: number }) => page.mouse.click(p.x, p.y);
+
+/** 1本の線をかく(2点目で「ここで終わる」) */
+async function line(page: Page, tap: (x: number, y: number) => Promise<void>, a: [number, number], b: [number, number]) {
+  await page.getByTestId("draft-group-draw").click();
+  await page.getByTestId("draft-tool-line").click();
+  await tap(...a);
+  await tap(...b);
+  await page.getByTestId("draft-line-end").click();
+}
+
+test("なおす: 角をつなぐ・角を丸める・平行にうつす", async ({ page }) => {
+  const { canvas, tap } = await openDraft(page);
+  await line(page, tap, [300, 400], [500, 400]);
+  await line(page, tap, [560, 380], [560, 200]);
+  await page.getByTestId("draft-group-modify").click();
+
+  // 角をつなぐ: 2本とも のびて、角で1点になる
+  await page.getByTestId("draft-tool-corner").click();
+  await clickAt(page, await onLine(page, 0, 0.3));
+  await clickAt(page, await onLine(page, 1, 0.5));
+  await expect(canvas).toHaveAttribute("data-shapes", "2");
+  const end0 = await onLine(page, 0, 1);
+  const start1 = await onLine(page, 1, 0);
+  expect(Math.hypot(end0.x - start1.x, end0.y - start1.y)).toBeLessThan(0.5);
+
+  // 角を丸める: 円弧が1つふえる
+  await page.getByTestId("draft-tool-round").click();
+  await clickAt(page, await onLine(page, 0, 0.3));
+  await clickAt(page, await onLine(page, 1, 0.5));
+  await page.getByTestId("numpad-input").fill("10");
+  await page.getByTestId("numpad-ok").click();
+  await expect(canvas).toHaveAttribute("data-shapes", "3");
+  await expect(canvas.locator('[data-type="arc"]')).toHaveCount(1);
+
+  // 平行にうつす: 下の線を 10mm 下へ
+  await page.getByTestId("draft-tool-offset").click();
+  const mid = await onLine(page, 0, 0.5);
+  await clickAt(page, mid);
+  await page.getByTestId("numpad-input").fill("10");
+  await page.getByTestId("numpad-ok").click();
+  await page.mouse.click(mid.x, mid.y + 40);
+  await expect(canvas).toHaveAttribute("data-shapes", "4");
+});
+
+test("なおす: のばす・とちゅうをけす・等分", async ({ page }) => {
+  const { canvas, tap } = await openDraft(page);
+  await line(page, tap, [300, 300], [420, 300]); // 横の線(短い)
+  await line(page, tap, [500, 200], [500, 400]); // 縦の線(かべ)
+  await page.getByTestId("draft-group-modify").click();
+
+  // のばす: 横の線の右はしを、縦の線まで
+  await page.getByTestId("draft-tool-trim").click();
+  await clickAt(page, await onLine(page, 0, 0.9));
+  await clickAt(page, await onLine(page, 1, 0.3));
+  const end = await onLine(page, 0, 1);
+  const wall = await onLine(page, 1, 0);
+  expect(Math.abs(end.x - wall.x)).toBeLessThan(0.5);
+
+  // とちゅうをけす: 縦の線の、横の線より上をけす → 縦の線は下だけ残る
+  await page.getByTestId("draft-tool-cut").click();
+  await clickAt(page, await onLine(page, 1, 0.1));
+  await expect(canvas).toHaveAttribute("data-shapes", "2");
+
+  // 等分: 横の線を 4 つに
+  await page.getByTestId("draft-tool-divide").click();
+  await clickAt(page, await onLine(page, 0, 0.5));
+  await page.getByTestId("numpad-input").fill("4");
+  await page.getByTestId("numpad-ok").click();
+  await expect(canvas).toHaveAttribute("data-shapes", "5");
+});
+
+test("えらんで: かこんでえらぶ・コピー・対称にうつす・うごかす", async ({ page }) => {
+  const { canvas, tap } = await openDraft(page);
+  await page.getByTestId("draft-tool-rect").click();
+  await tap(300, 200);
+  await tap(400, 300);
+  await line(page, tap, [500, 150], [500, 450]); // 鏡にする線
+
+  // 長方形を かこんでえらぶ
+  await page.getByTestId("draft-tool-select").click();
+  await page.getByTestId("draft-box-select").click();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 260, box.y + 160);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 350, box.y + 250, { steps: 4 });
+  await page.mouse.move(box.x + 440, box.y + 340, { steps: 4 });
+  await page.mouse.up();
+  await expect(canvas.locator(".dr-shape.selected")).toHaveCount(4);
+
+  // コピー: もとの点 → 先の点
+  await page.getByTestId("draft-xform-copy").click();
+  await tap(300, 200);
+  await tap(300, 500);
+  await expect(canvas).toHaveAttribute("data-shapes", "9");
+
+  // 対称にうつす: 鏡の線をタップすると、えらんだもの(コピーした長方形)の写しができる
+  await page.getByTestId("draft-xform-mirror").click();
+  await clickAt(page, await onLine(page, 4, 0.2));
+  await expect(canvas).toHaveAttribute("data-shapes", "13");
+
+  // うごかす: 数はふえない
+  await page.getByTestId("draft-xform-move").click();
+  await tap(300, 200);
+  await tap(320, 200);
+  await expect(canvas).toHaveAttribute("data-shapes", "13");
+});

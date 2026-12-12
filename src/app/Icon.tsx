@@ -66,7 +66,17 @@ export type IconName =
   | "home"
   | "erase"
   | "fit"
-  | "draft";
+  | "draft"
+  | "offset"
+  | "trim"
+  | "corner"
+  | "cut2"
+  | "midline"
+  | "divide"
+  | "move"
+  | "copy"
+  | "rotate"
+  | "boxsel";
 
 const PATHS: Record<IconName, string> = {
   sketch: "M3 21h4L19 9l-4-4L3 17z M13 7l4 4",
@@ -132,6 +142,17 @@ const PATHS: Record<IconName, string> = {
   erase: "M8 20h12 M4 15l9-9 6 6-8 8H8z M9 10l6 6",
   fit: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8 8h8v8H8z",
   draft: "M4 20V4l16 16z M8 16v-4l4 4z M4 8h2 M4 12h2",
+  // 2D製図の なおす道具(2026-12-12)
+  offset: "M4 16L16 4 M8 20L20 8",
+  trim: "M4 12h11 M15 12l-3-3 M15 12l-3 3 M19 4v16",
+  corner: "M4 20V6a2 2 0 012-2h14",
+  cut2: "M3 12h5 M16 12h5 M10 8l4 8 M14 8l-4 8",
+  midline: "M4 5h16 M4 19h16 M3 12h3 M9 12h2 M14 12h2 M19 12h2",
+  divide: "M3 12h18 M3 9v6 M9 10v4 M15 10v4 M21 9v6",
+  move: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3",
+  copy: "M8 8h12v12H8z M4 16V4h12",
+  rotate: "M20 12a8 8 0 11-2.3-5.7 M20 4v4h-4",
+  boxsel: "M4 4h3 M10 4h4 M17 4h3v3 M20 10v4 M20 17v3h-3 M14 20h-4 M7 20H4v-3 M4 14v-4 M4 7V4",
   ar: "M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M12 7l5 2.8v5.4L12 18l-5-2.8V9.8z M12 12.6l5-2.8 M12 12.6V18 M12 12.6L7 9.8",
 };
 

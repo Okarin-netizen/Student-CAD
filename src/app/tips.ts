@@ -70,6 +70,13 @@ export const TIPS: Record<string, string> = {
   "draft-delete-selected": "えらんだ線・円・文字をけします",
   "draft-print": "用紙の大きさのまま印刷します。PDF にも保存できます",
   "draft-svg": "図面を SVG(きれいな絵のファイル)で保存します",
+  "draft-xform-move": "えらんだ線を、もとの点 → 先の点 の順にタップして うごかします",
+  "draft-xform-copy": "えらんだ線の写しを、もとの点 → 先の点 の順にタップして作ります",
+  "draft-xform-rotate": "えらんだ線を、中心の点をタップして、角度を入れて回します",
+  "draft-xform-mirror": "えらんだ線の写しを、鏡にする線の反対側に作ります(左右対称の形に)",
+  "draft-round-round": "角を円弧で丸めます",
+  "draft-round-chamfer": "角を ななめに切り落とします(面取り)",
+  "draft-modify-cancel": "とちゅうまでの操作をやめます",
   "draft-dxf": "図面を DXF(実物の mm)で保存します。Jw_cad・レーザー加工機のソフトなどで開けます",
 };
 

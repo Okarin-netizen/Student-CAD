@@ -13,36 +13,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addShapes, deleteShapes, makeArc, makeCircle, makeLine, makePolygon, makeRect, makeText, pointAtLength, rectCorner, setKind, updateText } from "../../draft/edit";
 import { KIND_LABEL } from "../../draft/exportDraft";
-import { allIntersections, arcPoints, dist, findSnap, keyPoints, SNAP_LABEL, straighten, distToShape, type Snap } from "../../draft/geometry";
+import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, type Snap } from "../../draft/geometry";
 import { FRAME_MARGIN, LINE_KINDS, paperInWorld, scaleFactor, type DraftDoc, type DraftShape, type DraftText, type LineKind, type Vec2 } from "../../draft/types";
 import { gridStep, toScreen, toWorld, type Viewport } from "../sketch/geometry";
-import { Icon, type IconName } from "../Icon";
+import { Icon } from "../Icon";
+import { toast } from "../store";
 import { NumberPad } from "../NumberPad";
 import { TextDialog } from "../sketch/TextDialog";
 import { commitDraft } from "./draftStore";
+import { DRAW_TOOLS, MODIFY_TOOLS, SCREEN_STYLE, drawStepHint, isModifyTool, toolInfo, type DraftTool } from "./draftTools";
+import { useModify } from "./useModify";
 
-export type DraftTool = "select" | "line" | "rect" | "circle" | "arc" | "polygon" | "text" | "erase";
-
-const TOOLS: { tool: DraftTool; label: string; icon: IconName; hint: string }[] = [
-  { tool: "select", label: "えらぶ", icon: "select", hint: "線や円をタップしてえらびます。えらんだら、下で線の種類を変えたり、けしたりできます。何もない所をドラッグすると用紙が動きます" },
-  { tool: "line", label: "線", icon: "line", hint: "点をタップしてつなげていきます。始めの点をタップするか「ここで終わる」で終わります" },
-  { tool: "rect", label: "長方形", icon: "rect", hint: "角をタップしてから、反対の角をタップします" },
-  { tool: "circle", label: "円", icon: "circle", hint: "中心をタップしてから、大きさを決める点をタップします" },
-  { tool: "arc", label: "円弧", icon: "arc", hint: "中心 → 始まり → 終わりの順にタップします(左回りにかけます)" },
-  { tool: "polygon", label: "多角形", icon: "polygon", hint: "中心をタップしてから、角の1つをタップします" },
-  { tool: "text", label: "文字", icon: "text", hint: "文字を置きたいところ(文字の左下)をタップします" },
-  { tool: "erase", label: "けす", icon: "erase", hint: "けしたい線・円・文字をタップします。まちがえたら「もどす」" },
-];
-
-/** 次に何をタップするかの案内 */
-function stepHint(tool: DraftTool, placed: number): string | null {
-  const slide = "(指を置いたまま動かすと、大きさを見ながら決められます)";
-  if (tool === "line") return `次の点をタップ${slide}`;
-  if (tool === "rect") return `反対の角をタップ${slide}`;
-  if (tool === "circle" || tool === "polygon") return `大きさを決める点をタップ${slide}`;
-  if (tool === "arc") return placed === 1 ? "円弧の始まりの点をタップ" : "円弧の終わりの点をタップ";
-  return null;
-}
+export type { DraftTool };
 
 /** 指が動いたとみなす距離(px)。これより小さい動きはタップ */
 const MOVE_PX = 8;
@@ -50,14 +32,6 @@ const MOVE_PX = 8;
 const SNAP_PX = 22;
 /** 線に吸いつく・線をタップしたとみなす距離(px) */
 const LINE_PX = 12;
-
-/** 画面の線の太さ(px)と点線。印刷の太さの差が画面でも分かるようにする */
-const SCREEN_STYLE: Record<LineKind, { width: number; dash?: string }> = {
-  thick: { width: 2.6 },
-  thin: { width: 1.2 },
-  hidden: { width: 1.8, dash: "8 5" },
-  center: { width: 1.2, dash: "18 4 3 4" },
-};
 
 /** 数で入れる画面のようす */
 type NumberAsk =
@@ -130,13 +104,15 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     setSelection((sel) => sel.filter((id) => doc.shapes.some((s) => s.id === id)));
   }, [doc.shapes]);
 
-  // Esc で、とちゅうの点をやめる
+  // Esc で、とちゅうの点をやめる(なおす道具のとちゅうも)
+  const cancelModify = useRef<() => void>(() => {});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || document.querySelector(".dialog-backdrop")) return;
       setPending([]);
       chainStart.current = null;
       setSelection([]);
+      cancelModify.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -238,7 +214,18 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     const r = (e.currentTarget as Element).getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
-  const drawing = tool !== "select" && tool !== "erase";
+  /** 点を置いて形をかく道具か(えらぶ・けす・なおす道具は、図形をタップする) */
+  const drawing = !isModifyTool(tool) && tool !== "select" && tool !== "erase";
+
+  // なおす道具と、えらんだ図形への操作(useModify.ts)
+  const modify = useModify({ doc, tool, lineKind, hitShape, snapAt: (sc) => snapAt(sc), select: setSelection });
+  /** 吸いつきの印を出すか(点を置く所) */
+  const showsSnap = drawing || modify.wantsPoint;
+  cancelModify.current = modify.cancel;
+  /** かこんでえらぶ(「えらぶ」で、ドラッグした四角の中の図形をえらぶ) */
+  const [boxMode, setBoxMode] = useState(false);
+  const [box, setBox] = useState<{ a: Vec2; b: Vec2 } | null>(null);
+  useEffect(() => setBoxMode(false), [tool]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -251,7 +238,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
       return;
     }
     if (pointers.current.size > 2) return;
-    const s = drawing ? snapAt(p, pending.at(-1)) : null;
+    const s = drawing ? snapAt(p, pending.at(-1)) : modify.wantsPoint ? snapAt(p) : null;
     press.current = { id: e.pointerId, start: p, moved: false, vpStart: vp, startSnap: s };
     if (s) setCursor(s);
   };
@@ -274,10 +261,12 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     if (drawing) {
       // マウスは のせているだけで、指は おしている間だけ、どこに点が入るかを見せる
       if (pr || e.pointerType === "mouse") setCursor(snapAt(p, pending.at(-1) ?? (pr?.moved ? pr.startSnap?.at : undefined)));
-    }
+    } else if (modify.wantsPoint && (pr || e.pointerType === "mouse")) setCursor(snapAt(p));
     if (!pr || pr.id !== e.pointerId) return;
     if (!pr.moved && dist(p, pr.start) > MOVE_PX) pr.moved = true;
-    if (pr.moved && !drawing) {
+    if (pr.moved && boxMode && tool === "select") {
+      setBox({ a: toWorld(vp, pr.start), b: toWorld(vp, p) });
+    } else if (pr.moved && !drawing) {
       const d: Vec2 = [p[0] - pr.start[0], p[1] - pr.start[1]];
       setVp((v) => ({ ...v, cx: pr.vpStart.cx - d[0] / v.scale, cy: pr.vpStart.cy + d[1] / v.scale }));
     }
@@ -294,7 +283,15 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     press.current = null;
     if (!pr || pr.id !== e.pointerId) return;
     if (!drawing) {
-      if (!pr.moved) tapShape(p);
+      if (box) {
+        selectInBox(box.a, box.b);
+        setBox(null);
+        return;
+      }
+      if (pr.moved) return;
+      if (modify.wantsPoint && e.pointerType !== "mouse") setCursor(null);
+      if (isModifyTool(tool) || modify.xform) modify.onTap(p);
+      else tapShape(p);
       return;
     }
     if (e.pointerType !== "mouse") setCursor(null);
@@ -306,6 +303,19 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
       return placeTwo(pr.startSnap.at, second);
     }
     place(snapAt(p, pending.at(-1)).at);
+  };
+
+  /** 四角の中に すっぽり入っている図形を えらぶ */
+  const selectInBox = (a: Vec2, b: Vec2) => {
+    const lo: Vec2 = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
+    const hi: Vec2 = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    const inside = (s: DraftShape) => {
+      const bb = shapesBounds([s]);
+      return !!bb && bb.min[0] >= lo[0] && bb.min[1] >= lo[1] && bb.max[0] <= hi[0] && bb.max[1] <= hi[1];
+    };
+    const ids = doc.shapes.filter(inside).map((s) => s.id);
+    setSelection(ids);
+    if (!ids.length) toast("四角の中に すっぽり入った線が ありませんでした");
   };
 
   /** ドラッグで 2つの点をいっぺんに置く(線・長方形・円・多角形) */
@@ -446,13 +456,35 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     return null;
   })();
 
-  const hint = (pending.length > 0 ? stepHint(tool, pending.length) : null) ?? TOOLS.find((t) => t.tool === tool)!.hint;
+  const hint =
+    modify.hint ??
+    (pending.length > 0 ? drawStepHint(tool, pending.length) : null) ??
+    (boxMode ? "えらびたい線を、四角でかこむようにドラッグします" : toolInfo(tool).hint);
+  const group = isModifyTool(tool) ? "modify" : "draw";
+  const groupTools = group === "modify" ? MODIFY_TOOLS : DRAW_TOOLS;
   const cursorScreen = cursor ? S(cursor.at) : null;
 
   return (
     <div className="sketch-editor draft-editor">
       <div className="sk-toolbar" role="toolbar" aria-label="2D の道具">
-        {TOOLS.map((t) => (
+        {/* 道具の組: かく / なおす */}
+        <div className="draft-groups" role="radiogroup" aria-label="道具の組">
+          {(["draw", "modify"] as const).map((g) => (
+            <button
+              key={g}
+              type="button"
+              role="radio"
+              aria-checked={group === g}
+              className={group === g ? "active" : ""}
+              data-testid={`draft-group-${g}`}
+              data-tip={g === "draw" ? "線・長方形・円・文字などで かく道具" : "平行にうつす・のばす・角をつなぐ など、かいた線を なおす道具"}
+              onClick={() => group !== g && setTool(g === "draw" ? "line" : "offset")}
+            >
+              {g === "draw" ? "かく" : "なおす"}
+            </button>
+          ))}
+        </div>
+        {groupTools.map((t) => (
           <button
             key={t.tool}
             type="button"
@@ -511,14 +543,18 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
           ))}
           <rect x={frameTL[0]} y={frameTL[1]} width={frameBR[0] - frameTL[0]} height={frameBR[1] - frameTL[1]} className="dr-frame" />
 
-          {doc.shapes.map((s) => renderShape(s, selection.includes(s.id) ? "selected" : ""))}
+          {doc.shapes.map((s) => renderShape(s, selection.includes(s.id) || modify.picked.includes(s.id) || modify.xform?.ids.includes(s.id) ? "selected" : ""))}
+          {box && (() => {
+            const [p, q] = [S(box.a), S(box.b)];
+            return <rect x={Math.min(p[0], q[0])} y={Math.min(p[1], q[1])} width={Math.abs(p[0] - q[0])} height={Math.abs(p[1] - q[1])} className="dr-box" />;
+          })()}
           {preview.map((s, i) => renderShape(s, "preview", `pv${i}`))}
 
           {pending.map((p, i) => {
             const sp = S(p);
             return <circle key={`pd${i}`} cx={sp[0]} cy={sp[1]} r={6} className="sk-pending" />;
           })}
-          {drawing && cursorScreen && cursor && (
+          {showsSnap && cursorScreen && cursor && (
             <g data-testid="draft-snap" data-snap={cursor.kind}>
               <circle cx={cursorScreen[0]} cy={cursorScreen[1]} r={cursor.kind === "free" || cursor.kind === "grid" ? 6 : 10} className={cursor.kind === "free" || cursor.kind === "grid" ? "sk-cursor" : "sk-cursor snapped"} />
               {SNAP_LABEL[cursor.kind] && (
@@ -554,6 +590,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
               ここで終わる
             </button>
           )}
+          {modify.busy && (
+            <button type="button" onClick={modify.cancel} data-testid="draft-modify-cancel">
+              やめる
+            </button>
+          )}
           {tool !== "line" && pending.length > 0 && (
             <button type="button" onClick={() => setPending([])} data-testid="draft-pending-cancel">
               やめる
@@ -583,6 +624,33 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
             {KIND_LABEL[k].name}
           </button>
         ))}
+        {tool === "select" && selection.length === 0 && (
+          <button type="button" className={boxMode ? "active" : ""} aria-pressed={boxMode} onClick={() => setBoxMode((v) => !v)} data-testid="draft-box-select" data-tip="オンにすると、ドラッグした四角の中の線を まとめて えらびます">
+            <Icon name="boxsel" /> かこんでえらぶ
+          </button>
+        )}
+        {selection.length > 0 &&
+          (
+            [
+              ["move", "move", "うごかす"],
+              ["copy", "copy", "コピー"],
+              ["rotate", "rotate", "回す"],
+              ["mirror", "mirror", "対称にうつす"],
+            ] as const
+          ).map(([kind, icon, label]) => (
+            <button key={kind} type="button" className={modify.xform?.kind === kind ? "active" : ""} onClick={() => modify.startXform(kind, selection)} data-testid={`draft-xform-${kind}`}>
+              <Icon name={icon} /> {label}
+            </button>
+          ))}
+        {tool === "round" && (
+          <div className="segmented draft-round-mode" role="radiogroup" aria-label="角の なおし方">
+            {(["round", "chamfer"] as const).map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={modify.roundMode === m} className={modify.roundMode === m ? "active" : ""} onClick={() => modify.setRoundMode(m)} data-testid={`draft-round-${m}`}>
+                {m === "round" ? "丸める" : "落とす(ななめ)"}
+              </button>
+            ))}
+          </div>
+        )}
         {selection.length > 0 && (
           <button
             type="button"
@@ -615,6 +683,9 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
           onSubmit={(v) => onNumber(v)}
           onCancel={() => setAsk(null)}
         />
+      )}
+      {modify.pad && (
+        <NumberPad title={modify.pad.title} unit={modify.pad.unit} initial={modify.pad.initial} onSubmit={(v) => modify.pad!.onSubmit(v)} onCancel={modify.closePad} />
       )}
       {textAsk && (
         <TextDialog
