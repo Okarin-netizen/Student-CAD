@@ -587,6 +587,15 @@ export function App() {
             setDraft(null);
             setAtTop(true);
           }}
+          onTo3D={(sk) => {
+            // 2D の形を、3D の「上の面」の絵として開く。生徒は形を見て「かけた!」を押し、そのまま押し出す
+            setDraft(null);
+            setAtTop(false);
+            cancelMode();
+            startSketch({ kind: "base", name: "top" });
+            previewSketch(sk);
+            toast("2D の形を、上の面の絵にしました。「かけた!」を押すと、立体にできます");
+          }}
         />
       )}
 

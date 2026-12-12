@@ -21,8 +21,12 @@ import { toast } from "../store";
 import { NumberPad } from "../NumberPad";
 import { TextDialog } from "../sketch/TextDialog";
 import { commitDraft } from "./draftStore";
-import { DRAW_TOOLS, MODIFY_TOOLS, SCREEN_STYLE, drawStepHint, isModifyTool, toolInfo, type DraftTool } from "./draftTools";
+import { GROUPS, SCREEN_STYLE, drawStepHint, groupOf, isFinishTool, isModifyTool, toolInfo, toolsOf, type DraftTool } from "./draftTools";
+import { useFinish } from "./useFinish";
 import { useModify } from "./useModify";
+import { annotationParts, type AnnoParts } from "../../draft/annotate";
+import { distToSegment } from "../../math/vec";
+import { pointInPolygon } from "../../sketch/profiles";
 
 export type { DraftTool };
 
@@ -30,6 +34,8 @@ export type { DraftTool };
 const MOVE_PX = 8;
 /** 点に吸いつく距離(px) */
 const SNAP_PX = 22;
+/** 寸法の数字の、画面での いちばん小さい大きさ(px)。用紙を小さくうつしても読めるように */
+const MIN_DIM_PX = 12;
 /** 線に吸いつく・線をタップしたとみなす距離(px) */
 const LINE_PX = 12;
 
@@ -48,9 +54,11 @@ interface Props {
   setTool: (t: DraftTool) => void;
   lineKind: LineKind;
   setLineKind: (k: LineKind) => void;
+  /** 2D の形を 3D の絵にする(えらんだ線だけ) */
+  onTo3D: (shapes: DraftShape[]) => void;
 }
 
-export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props) {
+export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const f = scaleFactor(doc.scale);
   const paper = paperInWorld(doc);
@@ -144,13 +152,24 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
         const width = s.text.length * h * 0.95;
         const inside = w[0] >= s.at[0] && w[0] <= s.at[0] + width && w[1] >= s.at[1] - h * 0.2 && w[1] <= s.at[1] + h;
         d = inside ? 0 : Infinity;
+      } else if (s.type === "dim" || s.type === "dia") {
+        // 寸法: 寸法線・引き出し線の近く、または数字の近く
+        const parts = annotationParts(s, f)!;
+        d = Math.min(
+          ...parts.lines.flatMap((l) => l.slice(1).map((q, i) => distToSegment(w, l[i], q))),
+          ...parts.texts.map((t) => Math.max(0, dist(w, t.at) - (t.size / f) * 1.2)),
+        );
+      } else if (s.type === "hatch") {
+        d = Infinity; // 斜線は、ほかに当たるものがないときだけ(下で調べる)
       } else d = distToShape(w, s);
       if (d < bestD) {
         bestD = d;
         best = s;
       }
     }
-    return best;
+    if (best) return best;
+    // 線に当たらなければ、タップした所をふくむ斜線
+    return [...doc.shapes].reverse().find((s) => s.type === "hatch" && pointInPolygon(w, s.loop) && !(s.holes ?? []).some((h) => pointInPolygon(w, h))) ?? null;
   };
 
   // ---- 点を置く ----
@@ -215,13 +234,21 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     return [e.clientX - r.left, e.clientY - r.top];
   };
   /** 点を置いて形をかく道具か(えらぶ・けす・なおす道具は、図形をタップする) */
-  const drawing = !isModifyTool(tool) && tool !== "select" && tool !== "erase";
+  const drawing = groupOf(tool) === "draw" && tool !== "select" && tool !== "erase";
 
   // なおす道具と、えらんだ図形への操作(useModify.ts)
   const modify = useModify({ doc, tool, lineKind, hitShape, snapAt: (sc) => snapAt(sc), select: setSelection });
   /** 吸いつきの印を出すか(点を置く所) */
-  const showsSnap = drawing || modify.wantsPoint;
-  cancelModify.current = modify.cancel;
+  // しあげる道具(useFinish.ts)
+  const finish = useFinish({ doc, tool, hitShape, snapAt: (sc) => snapAt(sc), toWorld: (sc) => toWorld(vp, sc) });
+  const finishing = isFinishTool(tool);
+  /** 点をタップする所か(なおす道具・しあげる道具の一部) */
+  const wantsPoint = modify.wantsPoint || (finishing && finish.wantsPoint);
+  const showsSnap = drawing || wantsPoint;
+  cancelModify.current = () => {
+    modify.cancel();
+    finish.cancel();
+  };
   /** かこんでえらぶ(「えらぶ」で、ドラッグした四角の中の図形をえらぶ) */
   const [boxMode, setBoxMode] = useState(false);
   const [box, setBox] = useState<{ a: Vec2; b: Vec2 } | null>(null);
@@ -238,7 +265,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
       return;
     }
     if (pointers.current.size > 2) return;
-    const s = drawing ? snapAt(p, pending.at(-1)) : modify.wantsPoint ? snapAt(p) : null;
+    const s = drawing ? snapAt(p, pending.at(-1)) : wantsPoint ? snapAt(p) : null;
     press.current = { id: e.pointerId, start: p, moved: false, vpStart: vp, startSnap: s };
     if (s) setCursor(s);
   };
@@ -261,7 +288,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     if (drawing) {
       // マウスは のせているだけで、指は おしている間だけ、どこに点が入るかを見せる
       if (pr || e.pointerType === "mouse") setCursor(snapAt(p, pending.at(-1) ?? (pr?.moved ? pr.startSnap?.at : undefined)));
-    } else if (modify.wantsPoint && (pr || e.pointerType === "mouse")) setCursor(snapAt(p));
+    } else if (wantsPoint && (pr || e.pointerType === "mouse")) setCursor(snapAt(p));
     if (!pr || pr.id !== e.pointerId) return;
     if (!pr.moved && dist(p, pr.start) > MOVE_PX) pr.moved = true;
     if (pr.moved && boxMode && tool === "select") {
@@ -289,8 +316,9 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
         return;
       }
       if (pr.moved) return;
-      if (modify.wantsPoint && e.pointerType !== "mouse") setCursor(null);
-      if (isModifyTool(tool) || modify.xform) modify.onTap(p);
+      if (wantsPoint && e.pointerType !== "mouse" && !finish.busy) setCursor(null);
+      if (finishing) finish.onTap(p);
+      else if (isModifyTool(tool) || modify.xform) modify.onTap(p);
       else tapShape(p);
       return;
     }
@@ -403,7 +431,29 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vp, grid, paper.width, paper.height]);
 
+  /** 寸法・斜線を、線・矢印・文字にしてかく */
+  const renderAnno = (s: DraftShape, parts: AnnoParts, cls: string, key: string) => (
+    <g key={key} className={`dr-anno ${cls}`} data-type={s.type} data-testid={`draft-${s.type}`}>
+      {parts.lines.map((l, i) => (
+        <polyline key={i} points={l.map((p) => S(p).join(",")).join(" ")} className={s.type === "hatch" ? "dr-hatch-line" : "dr-dim-line"} />
+      ))}
+      {parts.arrows.map((t, i) => (
+        <polygon key={`a${i}`} points={t.map((p) => S(p).join(",")).join(" ")} className="dr-arrow" />
+      ))}
+      {parts.texts.map((t, i) => {
+        const at = S(t.at);
+        return (
+          <text key={`t${i}`} x={at[0]} y={at[1]} fontSize={Math.max((t.size / f) * vp.scale, MIN_DIM_PX)} textAnchor={t.anchor} transform={t.angle ? `rotate(${-t.angle} ${at[0]} ${at[1]})` : undefined} className="dr-dim-text">
+            {t.text}
+          </text>
+        );
+      })}
+    </g>
+  );
+
   const renderShape = (s: DraftShape, cls: string, key?: string) => {
+    const parts = annotationParts(s, f);
+    if (parts) return renderAnno(s, parts, cls, key ?? s.id);
     if (s.type === "text") {
       const at = S(s.at);
       return (
@@ -422,7 +472,8 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
       const c = S(s.c);
       return <circle key={key ?? s.id} cx={c[0]} cy={c[1]} r={s.r * vp.scale} {...common} />;
     }
-    return <polyline key={key ?? s.id} points={arcPoints(s.c, s.r, s.a0, s.a1).map((p) => S(p).join(",")).join(" ")} {...common} />;
+    if (s.type === "arc") return <polyline key={key ?? s.id} points={arcPoints(s.c, s.r, s.a0, s.a1).map((p) => S(p).join(",")).join(" ")} {...common} />;
+    return null;
   };
 
   /** かいている とちゅうの形(指・マウスのある所まで) */
@@ -438,6 +489,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
     if (tool === "arc") return [makeCircle(pending[0], dist(pending[0], c), "thin")].filter(Boolean) as DraftShape[];
     return [];
   }, [cursor, pending, tool, lineKind, sides]);
+  const finishPreview = finishing ? finish.preview(cursor?.at ?? null) : [];
 
   /** かいている とちゅうの大きさ(長さ・角度・はば…)。下の帯に出す */
   const readout = (() => {
@@ -457,30 +509,31 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
   })();
 
   const hint =
+    (finishing ? finish.hint : null) ??
     modify.hint ??
     (pending.length > 0 ? drawStepHint(tool, pending.length) : null) ??
     (boxMode ? "えらびたい線を、四角でかこむようにドラッグします" : toolInfo(tool).hint);
-  const group = isModifyTool(tool) ? "modify" : "draw";
-  const groupTools = group === "modify" ? MODIFY_TOOLS : DRAW_TOOLS;
+  const group = groupOf(tool);
+  const groupTools = toolsOf(group);
   const cursorScreen = cursor ? S(cursor.at) : null;
 
   return (
     <div className="sketch-editor draft-editor">
       <div className="sk-toolbar" role="toolbar" aria-label="2D の道具">
-        {/* 道具の組: かく / なおす */}
+        {/* 道具の組: かく / なおす / しあげる */}
         <div className="draft-groups" role="radiogroup" aria-label="道具の組">
-          {(["draw", "modify"] as const).map((g) => (
+          {GROUPS.map((g) => (
             <button
-              key={g}
+              key={g.group}
               type="button"
               role="radio"
-              aria-checked={group === g}
-              className={group === g ? "active" : ""}
-              data-testid={`draft-group-${g}`}
-              data-tip={g === "draw" ? "線・長方形・円・文字などで かく道具" : "平行にうつす・のばす・角をつなぐ など、かいた線を なおす道具"}
-              onClick={() => group !== g && setTool(g === "draw" ? "line" : "offset")}
+              aria-checked={group === g.group}
+              className={group === g.group ? "active" : ""}
+              data-testid={`draft-group-${g.group}`}
+              data-tip={g.tip}
+              onClick={() => group !== g.group && setTool(g.first)}
             >
-              {g === "draw" ? "かく" : "なおす"}
+              {g.label}
             </button>
           ))}
         </div>
@@ -549,6 +602,23 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
             return <rect x={Math.min(p[0], q[0])} y={Math.min(p[1], q[1])} width={Math.abs(p[0] - q[0])} height={Math.abs(p[1] - q[1])} className="dr-box" />;
           })()}
           {preview.map((s, i) => renderShape(s, "preview", `pv${i}`))}
+          {finishPreview.map((s, i) => renderShape(s, "preview", `fp${i}`))}
+          {finish.points.map((p, i) => {
+            const sp = S(p);
+            return <circle key={`fpt${i}`} cx={sp[0]} cy={sp[1]} r={6} className="sk-pending" />;
+          })}
+          {/* はかった所 */}
+          {finishing && finish.result?.line && (() => {
+            const [a, b] = finish.result.line.map(S);
+            return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="dr-measure" />;
+          })()}
+          {finishing && finish.result?.region && (
+            <path
+              className="dr-measure-area"
+              fillRule="evenodd"
+              d={[finish.result.region.outer, ...finish.result.region.holes].map((r) => `M${r.map((p) => S(p).join(",")).join("L")}Z`).join(" ")}
+            />
+          )}
 
           {pending.map((p, i) => {
             const sp = S(p);
@@ -575,6 +645,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
           </p>
         </div>
         <div className="sk-overlay-bottom">
+          {finishing && finish.result && (
+            <span className="sk-dof done" data-testid="draft-measure-result">
+              {finish.result.text}
+            </span>
+          )}
           {readout && (
             <span className="sk-dof" data-testid="draft-readout">
               {readout}
@@ -588,6 +663,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
           {tool === "line" && pending.length > 0 && (
             <button type="button" onClick={finishChain} data-testid="draft-line-end">
               ここで終わる
+            </button>
+          )}
+          {finishing && finish.busy && (
+            <button type="button" onClick={finish.cancel} data-testid="draft-finish-cancel">
+              やめる
             </button>
           )}
           {modify.busy && (
@@ -642,6 +722,55 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind }: Props
               <Icon name={icon} /> {label}
             </button>
           ))}
+        {selection.length > 0 && (
+          <button type="button" onClick={() => onTo3D(doc.shapes.filter((x) => selection.includes(x.id)))} data-testid="draft-selected-to3d" data-tip="えらんだ形を、3D の絵(上の面)にして、押し出して立体にします">
+            <Icon name="extrude" /> 3Dにする
+          </button>
+        )}
+        {tool === "dimension" && (
+          <div className="segmented draft-choice" role="radiogroup" aria-label="寸法の向き">
+            {(
+              [
+                ["auto", "自動"],
+                ["h", "横"],
+                ["v", "縦"],
+                ["aligned", "ななめ"],
+              ] as const
+            ).map(([m, label]) => (
+              <button key={m} type="button" role="radio" aria-checked={finish.dimMode === m} className={finish.dimMode === m ? "active" : ""} onClick={() => finish.setDimMode(m)} data-testid={`draft-dim-${m}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {tool === "dimension" && (
+          <button type="button" className={finish.radius ? "active" : ""} aria-pressed={finish.radius} onClick={() => finish.setRadius((v) => !v)} data-testid="draft-dim-radius" data-tip="オンにすると、円の寸法を 直径(φ)ではなく 半径(R)で入れます。円弧は いつも半径です">
+            円は半径(R)で
+          </button>
+        )}
+        {tool === "hatch" && (
+          <div className="segmented draft-choice" role="radiogroup" aria-label="斜線の向き">
+            {([45, 135] as const).map((a) => (
+              <button key={a} type="button" role="radio" aria-checked={finish.hatchAngle === a} className={finish.hatchAngle === a ? "active" : ""} onClick={() => finish.setHatchAngle(a)} data-testid={`draft-hatch-${a}`}>
+                {a === 45 ? "／ 右上がり" : "＼ 左上がり"}
+              </button>
+            ))}
+          </div>
+        )}
+        {tool === "measure" && (
+          <div className="segmented draft-choice" role="radiogroup" aria-label="はかるもの">
+            {(
+              [
+                ["length", "長さ・角度"],
+                ["area", "面積"],
+              ] as const
+            ).map(([m, label]) => (
+              <button key={m} type="button" role="radio" aria-checked={finish.measureMode === m} className={finish.measureMode === m ? "active" : ""} onClick={() => finish.setMeasureMode(m)} data-testid={`draft-measure-${m}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {tool === "round" && (
           <div className="segmented draft-round-mode" role="radiogroup" aria-label="角の なおし方">
             {(["round", "chamfer"] as const).map((m) => (

@@ -12,7 +12,9 @@ import type { IconName } from "../Icon";
 export type DrawTool = "select" | "line" | "rect" | "circle" | "arc" | "polygon" | "text" | "erase";
 /** なおす道具(2D-2)。Jw_cad の 複線・伸縮・コーナー・面取り・部分消し・中心線・分割 にあたる */
 export type ModifyTool = "offset" | "trim" | "corner" | "round" | "cut" | "midline" | "divide";
-export type DraftTool = DrawTool | ModifyTool;
+/** しあげる道具(2D-3)。Jw_cad の 寸法・ハッチ・測定 にあたる */
+export type FinishTool = "dimension" | "hatch" | "measure";
+export type DraftTool = DrawTool | ModifyTool | FinishTool;
 
 export interface ToolInfo<T extends DraftTool = DraftTool> {
   tool: T;
@@ -42,8 +44,25 @@ export const MODIFY_TOOLS: ToolInfo<ModifyTool>[] = [
   { tool: "divide", label: "等分", icon: "divide", hint: "線をタップ → いくつに分けるかを入れます。区切りの点に吸いつけるようになります" },
 ];
 
+export const FINISH_TOOLS: ToolInfo<FinishTool>[] = [
+  { tool: "dimension", label: "寸法", icon: "dimension", hint: "はかる2つの点(はし・中心など)をタップ → 寸法線を置く所をタップ。円や円弧の線をタップすると直径(半径)になります" },
+  { tool: "hatch", label: "斜線でぬる", icon: "hatch", hint: "線でかこまれた所の中をタップすると、斜線でぬります(切った面・断面に)" },
+  { tool: "measure", label: "はかる", icon: "measure", hint: "2つの点をタップすると、長さと角度が出ます。「面積」にすると、かこまれた所の面積が出ます" },
+];
+
+/** 道具の組 */
+export type ToolGroup = "draw" | "modify" | "finish";
+export const GROUPS: { group: ToolGroup; label: string; first: DraftTool; tip: string }[] = [
+  { group: "draw", label: "かく", first: "line", tip: "線・長方形・円・文字などで かく道具" },
+  { group: "modify", label: "なおす", first: "offset", tip: "平行にうつす・のばす・角をつなぐ など、かいた線を なおす道具" },
+  { group: "finish", label: "しあげる", first: "dimension", tip: "寸法・斜線・はかる など、図面をしあげる道具" },
+];
+
 export const isModifyTool = (t: DraftTool): t is ModifyTool => MODIFY_TOOLS.some((x) => x.tool === t);
-export const toolInfo = (t: DraftTool): ToolInfo => [...DRAW_TOOLS, ...MODIFY_TOOLS].find((x) => x.tool === t)!;
+export const isFinishTool = (t: DraftTool): t is FinishTool => FINISH_TOOLS.some((x) => x.tool === t);
+export const groupOf = (t: DraftTool): ToolGroup => (isModifyTool(t) ? "modify" : isFinishTool(t) ? "finish" : "draw");
+export const toolsOf = (g: ToolGroup): ToolInfo[] => (g === "modify" ? MODIFY_TOOLS : g === "finish" ? FINISH_TOOLS : DRAW_TOOLS);
+export const toolInfo = (t: DraftTool): ToolInfo => [...DRAW_TOOLS, ...MODIFY_TOOLS, ...FINISH_TOOLS].find((x) => x.tool === t)!;
 
 /** かく道具で、1つ目の点を置いたあとの案内 */
 export function drawStepHint(tool: DraftTool, placed: number): string | null {

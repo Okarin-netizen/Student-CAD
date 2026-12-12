@@ -3142,6 +3142,55 @@ button.template.primary small {
   color: #fff;
 }
 
+/* 寸法・斜線(細い線)。寸法は三角定規のみどりではなく墨にする(印刷と同じ見た目) */
+.dr-dim-line,
+.dr-hatch-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.dr-arrow {
+  fill: var(--text);
+}
+
+.dr-dim-text {
+  fill: var(--text);
+  font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+.dr-anno.selected .dr-dim-line,
+.dr-anno.selected .dr-hatch-line {
+  stroke: var(--sk-selected);
+}
+
+.dr-anno.selected .dr-arrow,
+.dr-anno.selected .dr-dim-text {
+  fill: var(--sk-selected);
+}
+
+.dr-anno.preview .dr-dim-line {
+  stroke: var(--accent);
+}
+
+/* はかった所 */
+.dr-measure {
+  stroke: var(--sk-selected);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.dr-measure-area {
+  fill: #e8590c26;
+  stroke: var(--sk-selected);
+  stroke-width: 2;
+}
+
+.draft-choice {
+  flex: none;
+  display: flex;
+}
+
 /* かこんでえらぶ の四角 */
 .dr-box {
   fill: #0f735614;

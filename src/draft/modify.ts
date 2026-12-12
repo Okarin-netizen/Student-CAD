@@ -282,6 +282,12 @@ function mapShape(s: DraftShape, f: (p: Vec2) => Vec2, angleMap: (a: number) => 
     }
     case "text":
       return { ...s, at: f(s.at) };
+    case "dim":
+      return { ...s, a: f(s.a), b: f(s.b), at: f(s.at), mode: reflect || s.mode === "aligned" ? "aligned" : s.mode };
+    case "dia":
+      return { ...s, c: f(s.c), at: f(s.at) };
+    case "hatch":
+      return { ...s, loop: s.loop.map(f), holes: s.holes?.map((h) => h.map(f)) };
   }
 }
 

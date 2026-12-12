@@ -278,3 +278,63 @@ test("えらんで: かこんでえらぶ・コピー・対称にうつす・う
   await tap(320, 200);
   await expect(canvas).toHaveAttribute("data-shapes", "13");
 });
+
+// ---- 2D-3 しあげる(2026-12-12) ----
+
+test("しあげる: 寸法・斜線・面積をはかる", async ({ page }) => {
+  const { canvas, tap } = await openDraft(page);
+  await page.getByTestId("draft-tool-rect").click();
+  await tap(300, 250);
+  await tap(600, 450);
+  await page.getByTestId("draft-group-finish").click();
+
+  // 寸法: 上の辺の両はし → 上に置く = 横の長さ
+  await page.getByTestId("draft-tool-dimension").click();
+  await clickAt(page, await onLine(page, 0, 0));
+  await clickAt(page, await onLine(page, 0, 1));
+  const top = await onLine(page, 0, 0.5);
+  await page.mouse.click(top.x, top.y - 40);
+  await expect(canvas.getByTestId("draft-dim")).toHaveCount(1);
+
+  // 斜線: 長方形の中をタップ
+  await page.getByTestId("draft-tool-hatch").click();
+  await page.mouse.click(top.x, top.y + 60);
+  await expect(canvas.getByTestId("draft-hatch")).toHaveCount(1);
+
+  // 面積
+  await page.getByTestId("draft-tool-measure").click();
+  await page.getByTestId("draft-measure-area").click();
+  await page.mouse.click(top.x, top.y + 60);
+  await expect(page.getByTestId("draft-measure-result")).toContainText("面積");
+});
+
+test("3Dにする: 2D の長方形が 3D の絵になり、そのまま立体にできる", async ({ page }) => {
+  const { tap } = await openDraft(page);
+  await page.getByTestId("draft-tool-rect").click();
+  await tap(300, 250);
+  await tap(500, 400);
+  await page.getByTestId("draft-file-menu").click();
+  await page.getByTestId("draft-to3d").click();
+  await expect(page.getByTestId("draft-app")).toHaveCount(0);
+  await expect(page.locator(".sk-region")).toHaveCount(1);
+  await page.getByTestId("sketch-done").click();
+  await expect(page.getByTestId("op-ok")).toBeVisible();
+  await page.getByTestId("op-ok").click();
+  await expect(page.getByTestId("feature-tree").locator("li")).toHaveCount(2);
+});
+
+test("DXF をひらける(書き出した DXF を読みもどす)", async ({ page }) => {
+  const { canvas, tap } = await openDraft(page);
+  await page.getByTestId("draft-tool-circle").click();
+  await tap(400, 300);
+  await tap(450, 300);
+  await page.getByTestId("draft-file-menu").click();
+  const [dxf] = await Promise.all([page.waitForEvent("download"), page.getByTestId("draft-dxf").click()]);
+  const path = await dxf.path();
+  await page.getByTestId("draft-file-menu").click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("draft-file-open").click()]);
+  await chooser.setFiles({ name: "読みこみ.dxf", mimeType: "application/dxf", buffer: await import("node:fs").then((fs) => fs.readFileSync(path)) });
+  await page.getByTestId("draft-open-ok").click();
+  await expect(canvas).toHaveAttribute("data-shapes", "1");
+  await expect(page.getByTestId("draft-app").locator(".doc-name")).toHaveValue("読みこみ");
+});

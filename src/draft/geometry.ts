@@ -53,8 +53,11 @@ export function distToShape(p: Vec2, s: DraftShape): number {
       const [e0, e1] = arcEnds(s);
       return Math.min(dist(p, e0), dist(p, e1));
     }
+    case "dim":
+    case "dia":
+    case "hatch":
     case "text":
-      return Infinity; // 文字は textHit で別に調べる(大きさが縮尺で変わるため)
+      return Infinity; // 文字・寸法・斜線は 画面(DraftEditor の hitShape)で別に調べる(大きさが縮尺で変わるため)
   }
 }
 
@@ -115,7 +118,7 @@ export function intersections(s1: DraftCurve, s2: DraftCurve): Vec2[] {
   return keepOnArc(s2, keepOnArc(s1, circleCircle(s1.c, s1.r, s2.c, s2.r)));
 }
 
-export const isCurve = (s: DraftShape): s is DraftCurve => s.type !== "text";
+export const isCurve = (s: DraftShape): s is DraftCurve => s.type === "line" || s.type === "circle" || s.type === "arc";
 
 // ---- 吸いつき ----
 
@@ -150,9 +153,10 @@ export function keyPoints(shapes: DraftShape[]): Snap[] {
     } else if (s.type === "arc") {
       const [e0, e1] = arcEnds(s);
       out.push({ at: s.c, kind: "center" }, { at: e0, kind: "end" }, { at: e1, kind: "end" }, { at: arcMid(s), kind: "mid" });
-    } else {
+    } else if (s.type === "text") {
       out.push({ at: s.at, kind: "end" });
     }
+    // 寸法・斜線には吸いつかない(形の線ではないため)
   }
   return out;
 }
@@ -257,6 +261,9 @@ export function shapesBounds(shapes: DraftShape[]): { min: Vec2; max: Vec2 } | n
   for (const s of shapes) {
     if (s.type === "line") [s.a, s.b].forEach(put);
     else if (s.type === "text") put(s.at);
+    else if (s.type === "dim") [s.a, s.b, s.at].forEach(put);
+    else if (s.type === "dia") [s.at, [s.c[0] - s.r, s.c[1] - s.r] as Vec2, [s.c[0] + s.r, s.c[1] + s.r] as Vec2].forEach(put);
+    else if (s.type === "hatch") s.loop.forEach(put);
     else {
       put([s.c[0] - s.r, s.c[1] - s.r]);
       put([s.c[0] + s.r, s.c[1] + s.r]);

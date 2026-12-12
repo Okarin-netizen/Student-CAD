@@ -76,7 +76,9 @@ export type IconName =
   | "move"
   | "copy"
   | "rotate"
-  | "boxsel";
+  | "boxsel"
+  | "hatch"
+  | "measure";
 
 const PATHS: Record<IconName, string> = {
   sketch: "M3 21h4L19 9l-4-4L3 17z M13 7l4 4",
@@ -152,6 +154,8 @@ const PATHS: Record<IconName, string> = {
   move: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3",
   copy: "M8 8h12v12H8z M4 16V4h12",
   rotate: "M20 12a8 8 0 11-2.3-5.7 M20 4v4h-4",
+  hatch: "M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8",
+  measure: "M3 17L17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2",
   boxsel: "M4 4h3 M10 4h4 M17 4h3v3 M20 10v4 M20 17v3h-3 M14 20h-4 M7 20H4v-3 M4 14v-4 M4 7V4",
   ar: "M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M12 7l5 2.8v5.4L12 18l-5-2.8V9.8z M12 12.6l5-2.8 M12 12.6V18 M12 12.6L7 9.8",
 };
