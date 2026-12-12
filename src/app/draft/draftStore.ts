@@ -47,6 +47,27 @@ export function replaceDraft(doc: DraftDoc) {
   set({ doc, past: [], future: [] });
 }
 
+/**
+ * かいている とちゅう(線の始めの点を置いた・なおす道具で線をえらんだ など)を1つもどす関数。
+ * 画面(DraftEditor)が、とちゅうのときだけ入れる。「もどす」は、これがあれば先にこちらを使う
+ * (前は始めの点を取り消す方法がなく、「もどす」を押しても点が残っていた: 2026-12-12)
+ */
+let stepBack: (() => void) | null = null;
+
+export function setStepBack(fn: (() => void) | null) {
+  stepBack = fn;
+  listeners.forEach((l) => l());
+}
+
+/** もどせるものがあるか(とちゅうの点、または作品の記録) */
+export const canUndoDraft = (s: DraftState) => stepBack !== null || s.past.length > 0;
+
+/** 「もどす」ボタンと Ctrl+Z: とちゅうの点があれば それを1つもどし、なければ作品を1つ前にもどす */
+export function undoStep() {
+  if (stepBack) stepBack();
+  else undoDraft();
+}
+
 export function undoDraft() {
   const prev = state.past.at(-1);
   if (!prev) return;

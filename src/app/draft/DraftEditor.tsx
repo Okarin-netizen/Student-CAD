@@ -20,7 +20,7 @@ import { Icon } from "../Icon";
 import { toast } from "../store";
 import { NumberPad } from "../NumberPad";
 import { TextDialog } from "../sketch/TextDialog";
-import { commitDraft } from "./draftStore";
+import { commitDraft, setStepBack } from "./draftStore";
 import { GROUPS, SCREEN_STYLE, drawStepHint, groupOf, isFinishTool, isModifyTool, toolInfo, toolsOf, type DraftTool } from "./draftTools";
 import { useFinish } from "./useFinish";
 import { useModify } from "./useModify";
@@ -245,6 +245,24 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   /** 点をタップする所か(なおす道具・しあげる道具の一部) */
   const wantsPoint = modify.wantsPoint || (finishing && finish.wantsPoint);
   const showsSnap = drawing || wantsPoint;
+  /** とちゅうの点を ぜんぶやめる(続けてかいた線は のこる) */
+  const cancelPending = () => {
+    setPending([]);
+    chainStart.current = null;
+  };
+
+  // とちゅうのあいだは、上の「もどす」で とちゅうの点を1つずつもどせるようにする
+  const inProgress = pending.length > 0 || modify.busy || finish.busy;
+  useEffect(() => {
+    if (!inProgress) return;
+    setStepBack(() => {
+      if (pending.length > 1) setPending(pending.slice(0, -1));
+      else if (pending.length === 1) cancelPending();
+      else cancelModify.current();
+    });
+    return () => setStepBack(null);
+  }, [inProgress, pending]);
+
   cancelModify.current = () => {
     modify.cancel();
     finish.cancel();
@@ -675,8 +693,8 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
               やめる
             </button>
           )}
-          {tool !== "line" && pending.length > 0 && (
-            <button type="button" onClick={() => setPending([])} data-testid="draft-pending-cancel">
+          {pending.length > 0 && (
+            <button type="button" onClick={cancelPending} data-testid="draft-pending-cancel">
               やめる
             </button>
           )}

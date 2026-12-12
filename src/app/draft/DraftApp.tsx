@@ -18,7 +18,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { downloadFile, loadDraft, saveDraft } from "../persist";
 import { toast } from "../store";
 import { DraftEditor, type DraftTool } from "./DraftEditor";
-import { commitDraft, getDraft, redoDraft, replaceDraft, undoDraft, useDraft } from "./draftStore";
+import { canUndoDraft, commitDraft, getDraft, redoDraft, replaceDraft, undoStep, useDraft } from "./draftStore";
 import { PaperDialog } from "./PaperDialog";
 
 interface Props {
@@ -40,7 +40,7 @@ function today(): string {
 
 export function DraftApp({ initial, onTop, onTo3D }: Props) {
   const doc = useDraft((s) => s.doc);
-  const canUndo = useDraft((s) => s.past.length > 0);
+  const canUndo = useDraft(canUndoDraft);
   const canRedo = useDraft((s) => s.future.length > 0);
   const [tool, setTool] = useState<DraftTool>("line");
   const [lineKind, setLineKind] = useState<LineKind>("thick");
@@ -88,7 +88,7 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) {
         e.preventDefault();
-        undoDraft();
+        undoStep();
       } else if ((k === "z" && e.shiftKey) || k === "y") {
         e.preventDefault();
         redoDraft();
@@ -198,7 +198,7 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
           <span className="save-text">{saveState === "busy" ? "準備中…" : saveState === "saved" ? "保存ずみ" : "保存中…"}</span>
         </span>
         <div className="topbar-group">
-          <button type="button" onClick={undoDraft} disabled={!canUndo} aria-label="もどす" data-testid="draft-undo">
+          <button type="button" onClick={undoStep} disabled={!canUndo} aria-label="もどす" data-testid="draft-undo">
             <Icon name="undo" /> <span className="btn-label">もどす</span>
           </button>
           <button type="button" onClick={redoDraft} disabled={!canRedo} aria-label="やりなおす" data-testid="draft-redo">
