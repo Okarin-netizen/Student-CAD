@@ -337,6 +337,24 @@ export interface DocMeta {
   activeSeconds: number;
   /** 作った人(図面の表題欄・提出に使う。古いファイルにはない) */
   author?: Author;
+  /** 材料と見た目(2026-12-12 追加。ないときは「白い紙」) */
+  look?: LookId;
+  /** 作品メモ(2026-12-12 追加。提出カードにのせる) */
+  memo?: WorkMemo;
+}
+
+/** 材料と見た目の種類。色や材料名は doc/looks.ts */
+export type LookId = "paper" | "wood" | "acrylic" | "plaWhite" | "plaRed" | "plaBlue" | "plaYellow" | "plaBlack";
+
+/**
+ * 作品メモ。技術科の「どんな問題を、どう解決したか」を生徒が書く所。
+ * 先生は提出カードで読む(評価の「思考・判断・表現」の材料)
+ */
+export interface WorkMemo {
+  /** だれが・何に使うか */
+  use: string;
+  /** 工夫した点 */
+  ideas: string;
 }
 
 /** 図面で手で足した寸法。点は その図の上の座標(実物の mm) */

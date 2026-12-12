@@ -12,7 +12,7 @@ import { docForSave, getState, toast, type State } from "./store";
 const SAVE_DELAY_MS = 300;
 
 /**
- * 設計図・図面の手直し・作った人が変わったら、少し待ってから保存する。
+ * 設計図・図面の手直し・作った人・見た目・作品メモが変わったら、少し待ってから保存する。
  * タブを閉じる・アプリを切り替えるときは、待たずに保存する。
  * 返すのは、最後に保存できた設計図(いまの設計図と同じなら「保存ずみ」)。
  */
@@ -42,7 +42,7 @@ export function useAutoSave(s: Pick<State, "doc" | "drawing" | "meta">, loaded: 
       clearTimeout(t);
       document.removeEventListener("visibilitychange", saveNowIfHidden);
     };
-  }, [s.doc, s.drawing, s.meta.author, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.doc, s.drawing, s.meta.author, s.meta.look, s.meta.memo, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return savedDoc;
 }

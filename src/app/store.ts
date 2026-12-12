@@ -24,6 +24,8 @@ import {
   type LoftFeature,
   type ShellFeature,
   type SweepFeature,
+  type LookId,
+  type WorkMemo,
 } from "../doc/types";
 import { findProfiles } from "../sketch/profiles";
 import type { RebuildReply } from "../worker/cad.worker";
@@ -491,6 +493,17 @@ export function deleteFeature(id: Id) {
 export function setAuthor(author: Author) {
   saveDeviceAuthor(author);
   setState({ meta: { ...state.meta, author } });
+}
+
+/** 材料と見た目を変える(2026-12-12)。形は変わらないので、もどす/やりなおすの対象にしない */
+export function setLook(look: LookId) {
+  setState({ meta: { ...state.meta, look } });
+}
+
+/** 作品メモを変える(2026-12-12)。書いている時間も作業時間に数える */
+export function setMemo(memo: WorkMemo) {
+  const worked = touch().meta!;
+  setState({ meta: { ...worked, memo } });
 }
 
 /** 図面の寸法の手直しを変える */

@@ -11,6 +11,10 @@ import type { BodyMesh, SketchDisplay } from "../kernel/rebuild";
 import { BASE_PLANE_LABELS, BASE_PLANES } from "../doc/planes";
 import type { BasePlaneName, Vec3 } from "../doc/types";
 import { viewerColors as C, cssColor } from "./viewerColors";
+import { lookOf, type Look } from "../doc/looks";
+import { bodyMaterial } from "./lookMaterial";
+
+const PAPER_LOOK = lookOf(undefined);
 
 export type PickResult = { kind: "base"; name: BasePlaneName } | { kind: "face"; origin: Vec3; normal: Vec3 };
 
@@ -32,6 +36,8 @@ interface Props {
   pickReady?: boolean;
   /** 押し出しの作業中など、半透明で見せたいとき */
   ghost?: boolean;
+  /** 材料と見た目(2026-12-12)。ないときは白い紙 */
+  look?: Look;
   /** 3D の上に重なっているパネルの大きさ(px)。立体はパネルのない所に全体をうつす */
   cover?: Cover;
 }
@@ -92,7 +98,7 @@ export function snapshot3D(): string | null {
   return takeSnapshot?.() ?? null;
 }
 
-export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick, facePick, pickReady = true, ghost, cover = NO_COVER }: Props) {
+export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick, facePick, pickReady = true, ghost, look = PAPER_LOOK, cover = NO_COVER }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const cubeRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
@@ -334,23 +340,11 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       geom.setAttribute("position", new THREE.BufferAttribute(mesh.vertices, 3));
       geom.setAttribute("normal", new THREE.BufferAttribute(mesh.normals, 3));
       geom.setIndex(new THREE.BufferAttribute(mesh.triangles, 1));
-      const body = new THREE.Mesh(
-        geom,
-        new THREE.MeshStandardMaterial({
-          color: C.body,
-          roughness: 0.55,
-          metalness: 0.05,
-          transparent: !!ghost,
-          opacity: ghost ? 0.85 : 1,
-          polygonOffset: true,
-          polygonOffsetFactor: 1,
-          polygonOffsetUnits: 1,
-        }),
-      );
+      const body = new THREE.Mesh(geom, bodyMaterial(look, !!ghost, geom));
       body.name = "body";
       const eg = new THREE.BufferGeometry();
       eg.setAttribute("position", new THREE.BufferAttribute(mesh.edges, 3));
-      stage.part.add(body, new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: C.edge })));
+      stage.part.add(body, new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: look.edge })));
       // はじめて立体ができたとき、立体が一度なくなってまたできたとき、ずっと大きくなったときは、全体が見えるようにする
       const size = new THREE.Box3().setFromBufferAttribute(geom.getAttribute("position") as THREE.BufferAttribute).getSize(new THREE.Vector3()).length();
       if (!stage.fitted || !hadMesh || size > stage.fittedSize * 1.6) {
@@ -360,7 +354,7 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       }
     }
     stage.render();
-  }, [mesh, ghost]);
+  }, [mesh, ghost, look]);
 
   // パネルが出たり、大きさが変わったりしたら、パネルのない所に立体の全体をうつす
   useEffect(() => {

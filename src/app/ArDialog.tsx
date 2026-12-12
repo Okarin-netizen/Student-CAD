@@ -18,7 +18,8 @@ import { printMarkerSheet } from "./ar/markerSheet";
 import { MarkerArView } from "./MarkerArView";
 import { startWebXrAr, type XrArControl, type XrPhase } from "./ar/webxrAr";
 import { Icon } from "./Icon";
-import { toast } from "./store";
+import { toast, useStore } from "./store";
+import { lookOf } from "../doc/looks";
 import { useEscape } from "./useEscape";
 
 interface Props {
@@ -36,7 +37,9 @@ const PHASE_TEXT: Record<XrPhase, string> = {
 export function ArDialog({ mesh, onClose }: Props) {
   useEscape(onClose);
   const [method, setMethod] = useState<ArMethod | null>(null);
-  const object = useMemo(() => buildArObject(mesh), [mesh]);
+  // 材料をえらんでいれば、その色で置く。白い紙のままなら、机にまぎれないよう AR の青(arModel.ts)
+  const look = useStore((s) => s.meta.look);
+  const object = useMemo(() => buildArObject(mesh, look && look !== "paper" ? lookOf(look).color : undefined), [mesh, look]);
   const size = useMemo(() => arSize(mesh), [mesh]);
 
   // iPad 用のファイル(USDZ)は、ボタンを押す前に作っておく(押したその時に開かないと、Safari が開いてくれない)
