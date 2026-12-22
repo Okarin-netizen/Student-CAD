@@ -73,7 +73,12 @@ export function AssignmentEditor({ initial, onSave, onExport, onClose }: EditorP
   const [instructions, setInstructions] = useState(initial?.instructions ?? "");
   const [checks, setChecks] = useState<AssignmentCheck[]>(initial?.checks ?? []);
 
-  const current = (): Assignment => ({ title: title.trim() || "課題", instructions: instructions.trim(), checks });
+  // 下限も上限も空の「大きさ」「体積」は、何でも合格になって生徒が「できた」とかんちがいするので入れない(2026-12-22)
+  const current = (): Assignment => ({
+    title: title.trim() || "課題",
+    instructions: instructions.trim(),
+    checks: checks.filter((c) => c.kind === "uses" || c.min !== undefined || c.max !== undefined),
+  });
   const patch = (id: string, p: Partial<AssignmentCheck>) => setChecks((cs) => cs.map((c) => (c.id === id ? ({ ...c, ...p } as AssignmentCheck) : c)));
   type NewCheck = AssignmentCheck extends infer C ? (C extends AssignmentCheck ? Omit<C, "id"> : never) : never;
   const add = (c: NewCheck) => setChecks((cs) => [...cs, { ...c, id: newId("ck") } as AssignmentCheck]);

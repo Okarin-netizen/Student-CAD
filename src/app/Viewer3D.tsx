@@ -800,7 +800,9 @@ function fitDistance(stage: Stage, r: number): number {
 
 function setView(stage: Stage, dir: Vec3) {
   const box = new THREE.Box3().setFromObject(stage.part);
-  if (box.isEmpty()) box.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(PLANE_SIZE, PLANE_SIZE, PLANE_SIZE / 3));
+  // 立体がないときは、3まいの基準の面(上の面・正面・右の面)が全部入るようにする。
+  // (前は高さを 1/3 にしていて、横長の画面では正面と右の面の上がはみ出し、「右の面」の名前が見えなかった。2026-12-22)
+  if (box.isEmpty()) box.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(PLANE_SIZE, PLANE_SIZE, PLANE_SIZE));
   const center = box.getCenter(new THREE.Vector3());
   const size = Math.max(box.getSize(new THREE.Vector3()).length(), 20);
   const d = new THREE.Vector3(...dir).normalize();
