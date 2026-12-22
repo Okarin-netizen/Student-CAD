@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addShapes, deleteShapes, makeArc, makeCircle, makeLine, makePolygon, makeRect, makeText, pointAtLength, rectCorner, setKind, updateText } from "../../draft/edit";
 import { KIND_LABEL } from "../../draft/exportDraft";
-import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, type Snap } from "../../draft/geometry";
+import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, isCurve, type Snap } from "../../draft/geometry";
 import { FRAME_MARGIN, LINE_KINDS, paperInWorld, scaleFactor, type DraftDoc, type DraftShape, type DraftText, type LineKind, type Vec2 } from "../../draft/types";
 import { isoGridLines, isoStraighten, nearestIsoPoint } from "../../draft/isoGrid";
 import { gridStep, toScreen, toWorld, type Viewport } from "../sketch/geometry";
@@ -137,6 +137,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
     // 斜眼紙のときは、四角い目もりのかわりに ななめの目の交点に吸いつく(はし・交点・線の上 が先)
     let s = findSnap(w, { points: snapPoints, shapes: doc.shapes, pointRadius: SNAP_PX / vp.scale, lineRadius: LINE_PX / vp.scale, grid: iso ? 0 : grid });
     if (iso && s.kind === "free") s = { at: nearestIsoPoint(w, grid), kind: "grid" };
+    // 斜眼紙で「線の上」のときは、その線が目の交点を通っていれば交点に置く(等角図の軸の線は1マスごとに通る)
+    if (iso && s.kind === "on") {
+      const q = nearestIsoPoint(s.at, grid);
+      if (dist(q, s.at) < grid / 2 && doc.shapes.some((sh) => isCurve(sh) && distToShape(q, sh) < 1e-6)) s = { at: q, kind: "on" };
+    }
     // 線は、横・縦の近くなら まっすぐにそろえる(「まっすぐ」がオンなら必ず)。はし などに吸いついたときは そのまま
     // 斜眼紙では 横・縦のかわりに 等角図の軸(30°・90°・150°)にそろえ、長さは1マスごとにする
     if (from && tool === "line" && (straight || s.kind === "grid" || s.kind === "free")) {
