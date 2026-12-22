@@ -46,6 +46,7 @@ import { NumberPad, type PadVariable } from "../NumberPad";
 import { referenceCorners } from "./references";
 import { MIDDLE_BUTTON, useMiddlePan } from "./middlePan";
 import { arcPath, bounds, distToArc, distToSegment, fmt, gridStep, positions, textBox, toScreen, toWorld, type Viewport } from "./geometry";
+import { gridPointOnSegment } from "../../math/vec";
 import { TextDialog } from "./TextDialog";
 import { Icon } from "../Icon";
 import { CONSTRAINT_MEANING, TOOLS, nextStepHint, type Tool } from "./tools";
@@ -265,15 +266,16 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     }
     if (corner) return { spec: { xy: corner.p }, xy: corner.p, snapped: true };
     const w = toWorld(vp, screen);
+    // マス目の間隔。輪郭の線の上でも、x か y がこの目もりになる所に置く(2026-12-22)
+    const step = gridStep(vp.scale) / 2;
     let onRef: { p: Vec2; d: number } | null = null;
     for (let i = 0; i + 3 < refs.length; i += 4) {
       const a: Vec2 = [refs[i], refs[i + 1]];
       const b: Vec2 = [refs[i + 2], refs[i + 3]];
       const d = distToSegment(w, a, b) * vp.scale;
-      if (d < HIT_PX / 2 && (!onRef || d < onRef.d)) onRef = { p: closestOnSegment(w, a, b), d };
+      if (d < HIT_PX / 2 && (!onRef || d < onRef.d)) onRef = { p: gridPointOnSegment(w, a, b, step), d };
     }
     // 3. マス目に吸い付ける。線の途中なら、水平・垂直にもそろえる
-    const step = gridStep(vp.scale) / 2;
     let [x, y] = w;
     x = Math.round(x / step) * step;
     y = Math.round(y / step) * step;
@@ -1271,12 +1273,6 @@ const rotate = (c: Vec2, p: Vec2, a: number): Vec2 => [
 const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const mid = (a: Vec2, b: Vec2): Vec2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const sub = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]];
-function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1e-12)));
-  return [a[0] + t * dx, a[1] + t * dy];
-}
 
 /** スクリーン上の線分 a→b の左側の単位ベクトル */
 function normal(a: Vec2, b: Vec2): Vec2 {

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { addShapes, deleteShapes, makeArc, makeCircle, makeLine, makePolygon, makeRect, makeText, pointAtLength, rectCorner, setKind } from "../../src/draft/edit";
 import { draftToDXF, draftToSVG } from "../../src/draft/exportDraft";
+import { gridPointOnSegment } from "../../src/math/vec";
 import { allIntersections, circleCircle, findSnap, intersections, keyPoints, lineCircle, segSeg, straighten } from "../../src/draft/geometry";
 import { isDraftDoc, newDraft, paperInWorld, type DraftLine, type Vec2 } from "../../src/draft/types";
 
@@ -150,5 +151,37 @@ describe("ファイルの確かめ", () => {
     expect(isDraftDoc({ ...d, scale: { paper: 0, real: 1 } })).toBe(false);
     expect(isDraftDoc({ ...d, shapes: [{ ...(d.shapes[0] as DraftLine), kind: "red" }] })).toBe(false);
     expect(isDraftDoc({ format: "student-cad", features: [] })).toBe(false);
+  });
+});
+
+// 2026-12-22: 線の上でも、きりのいい座標に吸いつく
+describe("線の上の吸いつき(きりのいい座標)", () => {
+  const line = { id: "l", type: "line", kind: "outline", a: [0, 0], b: [100, 37] } as any;
+  const opts = { points: [], shapes: [line], pointRadius: 3, lineRadius: 4, grid: 10 };
+  it("ななめの線の上でも、x か y が目もりになり、線からははずれない", () => {
+    const s = findSnap([41, 16], opts);
+    expect(s.kind).toBe("on");
+    const [x, y] = s.at;
+    expect(Number.isInteger(x / 10) || Number.isInteger(y / 10)).toBe(true);
+    expect(Math.abs(y - (x * 37) / 100)).toBeLessThan(1e-9);
+  });
+  it("横の線では x が目もりになる", () => {
+    const h = { ...line, b: [100, 0] };
+    expect(findSnap([33, 1], { ...opts, shapes: [h] }).at).toEqual([30, 0]);
+  });
+  it("円の上でも、円からははずれない", () => {
+    const c = { id: "c", type: "circle", kind: "outline", c: [0, 0], r: 25 } as any;
+    const s = findSnap([18, 18], { ...opts, shapes: [c] });
+    expect(Math.hypot(s.at[0], s.at[1])).toBeCloseTo(25, 9);
+    expect(s.at.some((v) => Math.abs(v / 10 - Math.round(v / 10)) < 1e-9)).toBe(true);
+  });
+});
+
+describe("gridPointOnSegment", () => {
+  it("目もりをまたがない短い線では、いちばん近い点", () => {
+    expect(gridPointOnSegment([1.2, 1], [1.1, 0], [1.4, 0], 1)).toEqual([1.2, 0]);
+  });
+  it("たての線では y が目もり", () => {
+    expect(gridPointOnSegment([3.4, 12.2], [3.3, 0], [3.3, 50], 5)).toEqual([3.3, 10]);
   });
 });
