@@ -39,13 +39,15 @@ interface Props {
   onAbout: () => void;
   /** 先生用: 提出をまとめる(2026-12-12) */
   onSummary: () => void;
+  /** 先生用: 課題を作る(2026-12-22。前は作業画面の「ファイル」の中にしかなかった) */
+  onAssignment: () => void;
   /** 2D製図の画面を開く(2026-12-12) */
   onDraft: () => void;
   /** この端末に保存してある 2D の図面の名前(なければ null) */
   savedDraft: string | null;
 }
 
-export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSummary, onDraft, savedDraft }: Props) {
+export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSummary, onAssignment, onDraft, savedDraft }: Props) {
   // みどりのボタンは1画面に1つだけ: 作品があれば「つづきから」、なければ「白紙」
   const hasWork = saved.kind === "some";
   // 保存した作品を読みこんでいる間は、新しく作る・ひらくを押せなくする。
@@ -99,6 +101,9 @@ export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSumma
         <a className="top-link" href={MANUAL_URL} target="_blank" rel="noreferrer" data-testid="top-manual">
           <Icon name="drawing" /> せつめい書(PDF)
         </a>
+        <button type="button" className="top-link" onClick={onAssignment} data-testid="top-assignment">
+          <Icon name="assignment" /> 課題を作る(先生用)
+        </button>
         <button type="button" className="top-link" onClick={onSummary} data-testid="top-summary">
           <Icon name="assignment" /> 提出をまとめる(先生用)
         </button>

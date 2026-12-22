@@ -5,6 +5,7 @@
 // はじめて使う生徒が「次どこ押すの?」と迷わないように、いま押すとよいボタンを1つだけ色(みどり)にする。
 // まだ使えないボタンはうすく見せ、押したら赤ではなく、ふつうの色で何を先にするかを伝える。
 
+import { evaluateChecks } from "../doc/assignment";
 import { usedSketchIds } from "../doc/links";
 import type { CadDocument, SketchFeature } from "../doc/types";
 import { findProfiles } from "../sketch/profiles";
@@ -55,5 +56,25 @@ export function stepGuide(doc: CadDocument, hasBody: boolean, pro = false): Step
   const last = waiting.at(-1);
   let next: StepButton = hasBody ? "export" : "sketch";
   if (last) next = hasShape(last) && hasAxis(last) ? "revolve" : "extrude";
+  // 課題で「〇〇を使う」がまだなら、「書き出す」より先にその作業のボタンをみどりにする(2026-12-22)。
+  // 課題の条件が残っているのに「書き出す」がみどりで、生徒が終わったとかんちがいしていた
+  if (next === "export") {
+    const todo = unmetUse(doc);
+    if (todo) next = todo;
+  }
   return { next, notReady };
+}
+
+/** 課題の「使う作業」のうち、まだのものの最初を、手順バーのボタンにする(ボタンがないもの=形をおく は除く) */
+function unmetUse(doc: CadDocument): StepButton | null {
+  if (!doc.assignment?.checks.some((c) => c.kind === "uses")) return null;
+  // 「使う」の条件は形の大きさ(measure)を使わないので null でよい
+  const results = evaluateChecks(doc, null);
+  for (const c of doc.assignment!.checks) {
+    if (c.kind !== "uses" || results.find((r) => r.id === c.id)?.ok) continue;
+    if (c.feature === "fillet" || c.feature === "revolve" || c.feature === "extrude") return c.feature;
+    if (c.feature === "text") return "sketch";
+    if (c.feature !== "primitive") return "more";
+  }
+  return null;
 }

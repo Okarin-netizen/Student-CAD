@@ -1393,7 +1393,10 @@ button.danger:disabled {
 .file-menu {
   top: calc(100% + 8px);
   bottom: auto;
-  width: 240px;
+  /* 「作品について(材料・メモ)」が右にはみ出していたので、いちばん長い名前に合わせる(2026-12-22) */
+  width: max-content;
+  min-width: 240px;
+  max-width: calc(100vw - 24px);
   z-index: var(--z-file-menu);
 }
 
@@ -2928,6 +2931,17 @@ button.template.primary small {
   justify-self: center;
 }
 
+/* 背の低い画面(Chromebook の 1366×768 でブラウザの上の帯を引いた高さなど)では、
+   画面の中を下へ動かさないと「OK」などのボタンが見えなかった。ボタンの列はいつも下に見えるようにする(2026-12-22) */
+.dialog > .dialog-actions {
+  position: sticky;
+  bottom: -18px;
+  margin: 12px -18px -18px;
+  padding: 12px 18px 18px;
+  background: var(--surface);
+  flex-wrap: wrap; /* スマホで「課題ファイルを配る形で保存」が右にはみ出していた */
+}
+
 /* iPhone の上の切りかき(ホーム画面に追加して全画面で使うとき)に重ならないようにする */
 .topbar {
   padding-top: calc(8px + env(safe-area-inset-top));
@@ -3630,4 +3644,18 @@ button.template.primary small {
   .draft-badge {
     display: none;
   }
+}
+
+/* 課題を作る画面: どの作品が生徒の始まりの形になるか(2026-12-22) */
+.assignment-start {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  background: var(--bg);
+  font-weight: 700;
+}
+
+/* 提出のまとめ: できていない条件を、数のすぐ下に出す(2026-12-22) */
+.summary-checks {
+  min-width: 9em;
 }

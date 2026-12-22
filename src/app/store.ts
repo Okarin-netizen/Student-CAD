@@ -286,6 +286,13 @@ export function finishSketch(): SketchFeature | null {
   const s = state;
   if (s.mode.kind !== "sketch" || !s.draftSketch) return null;
   const sk = s.draftSketch;
+  // 何もかかずに「かけた!」を押したときは、からの絵を作業のれきしに残さない(2026-12-22 使いやすさの確認)。
+  // 下絵だけ入れた絵は、あとでなぞるために残す。
+  if (s.mode.isNew && sk.entities.length === 0 && !sk.underlay) {
+    cancelMode();
+    toast("何もかいていないので、絵は作りませんでした");
+    return null;
+  }
   const features = s.mode.isNew ? [...s.doc.features, sk] : s.doc.features.map((f) => (f.id === sk.id ? sk : f));
   commitDoc({ ...s.doc, features });
   setState({ mode: { kind: "model" }, draftSketch: null, sketchPast: [], sketchFuture: [], selectedFeature: sk.id });

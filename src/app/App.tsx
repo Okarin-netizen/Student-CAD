@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { planeFromFace } from "../doc/planes";
 import { sketchUnderlay } from "./sketch/references";
 import type { BasePlaneName, CadDocument, EdgeRef, Vec3 } from "../doc/types";
+import { emptyDocument } from "../doc/types";
 import { evaluateChecks } from "../doc/assignment";
 import type { Template } from "../doc/templates";
 import { dist3 } from "../math/vec";
@@ -231,7 +232,10 @@ export function App() {
 
   /** 課題ファイル: 作品の記録(作業時間など)は入れず、生徒が開いたときに新しく数え始める */
   const exportAssignment = (a: NonNullable<CadDocument["assignment"]>) => {
-    const doc: CadDocument = { ...s.doc, assignment: a };
+    // 作品の名前が初めのままなら、課題の名前にする。生徒の作品名が全員「新しい作品」になり、
+    // 先生の「提出をまとめる」で見分けにくかったため(2026-12-22 使いやすさの確認)
+    const name = s.doc.name === emptyDocument().name ? a.title : s.doc.name;
+    const doc: CadDocument = { ...s.doc, name, assignment: a };
     downloadFile(JSON.stringify(doc, null, 1), docFileName(`課題_${a.title}`, "scad.json"), "application/json");
     toast("課題ファイルを保存しました。生徒はこのファイルを「ひらく」で開きます");
   };
@@ -617,7 +621,7 @@ export function App() {
               icon="more"
               label="そのほか"
               testId="open-more"
-              buttonClass="step"
+              buttonClass={guide.next === "more" ? "step next" : "step"}
               onNotReady={guide.notReady.more ? () => toast(guide.notReady.more!) : undefined}
               menuLabel="そのほかの作業" menuClass="more-menu" items={moreMenu} closeKey={mode} />
           </div>
@@ -655,6 +659,11 @@ export function App() {
           onOpenFile={() => fileRef.current?.click()}
           onAbout={() => setDialog("about")}
           onSummary={() => setDialog("summary")}
+          onAssignment={() => {
+            // いまの作品(なければ白紙)を始まりの形にして、課題を作る画面を開く。どの作品が始まりの形になるかは、その画面に出す
+            setAtTop(false);
+            setDialog("assignment");
+          }}
           onDraft={() => {
             setAtTop(false);
             setDraft({});
@@ -684,7 +693,7 @@ export function App() {
 
       {dialog === "new" && <NewDialog hasWork={s.doc.features.length > 0} onPick={startFrom} onClose={() => setDialog(null)} />}
       {dialog === "assignment" && (
-        <AssignmentEditor initial={s.doc.assignment} onSave={setAssignment} onExport={exportAssignment} onClose={() => setDialog(null)} />
+        <AssignmentEditor initial={s.doc.assignment} workName={s.doc.name} workSteps={s.doc.features.length} onSave={setAssignment} onExport={exportAssignment} onClose={() => setDialog(null)} />
       )}
       {dialog === "submit" && clientRef.current && (
         <SubmitDialog client={clientRef.current} doc={docForSave(s)} checks={checks} measure={s.result?.measure ?? null} onClose={() => setDialog(null)} />
