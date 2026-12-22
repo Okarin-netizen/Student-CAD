@@ -95,6 +95,14 @@ export type DraftCurve = DraftLine | DraftCircle | DraftArc;
 export type PaperOrientation = "landscape" | "portrait";
 
 /**
+ * 用紙のマス目(2026-12-22 追加)。
+ * - square: 四角い方眼(前からのもの。ないときも これ)
+ * - iso: 斜眼紙(30° ななめの方眼。等角図をかくため。src/draft/isoGrid.ts)
+ * マス目は かくときの目安と吸いつきだけに使い、印刷・書き出しには出さない。
+ */
+export type PaperSheet = "square" | "iso";
+
+/**
  * 縮尺。「用紙:実物」で持つ(1:2 なら { paper: 1, real: 2 })。
  * 学校の製図でよく使うものだけ出す: 2:1・1:1・1:2・1:5・1:10
  */
@@ -120,6 +128,8 @@ export interface DraftDoc {
   shapes: DraftShape[];
   /** 表題欄(名前・縮尺・学籍番号・氏名)をつけるか(2D-3。前のファイルにはないので、ないときは つける) */
   titleBlock?: boolean;
+  /** 用紙のマス目(2026-12-22 追加。前のファイルにはないので、ないときは 四角い方眼) */
+  sheet?: PaperSheet;
 }
 
 /** 用紙の大きさ(用紙の上の mm) */
@@ -198,6 +208,7 @@ export function isDraftDoc(v: unknown): v is DraftDoc {
     isNum(d.scale.real) &&
     d.scale.paper > 0 &&
     d.scale.real > 0 &&
+    (d.sheet === undefined || d.sheet === "square" || d.sheet === "iso") &&
     Array.isArray(d.shapes) &&
     d.shapes.every(isShape)
   );
