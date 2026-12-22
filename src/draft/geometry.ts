@@ -7,7 +7,7 @@
 // 吸いつき(Jw_cad の「読取点」にあたる): 指は線より太いので、ねらった点の近くをタップすれば、
 // はし・まんなか・円の中心・交点・目もり にぴたりと合わせる。どれに合ったかを印と言葉で見せる。
 
-import { distToSegment } from "../math/vec";
+import { distToSegment, gridPointOnSegment } from "../math/vec";
 import type { DraftArc, DraftCurve, DraftShape, Vec2 } from "./types";
 
 const TAU = Math.PI * 2;
@@ -189,6 +189,37 @@ export function nearestOn(p: Vec2, s: DraftCurve): Vec2 {
   return pointAt(s.c, s.r, ang);
 }
 
+/**
+ * 図形の上で、点 p に近く、x か y が目もり(grid の倍数)になる点。2026-12-22 追加。
+ * 「線の上」に吸いつくとき、はんぱな数ではなく きりのいい座標に置く(線からは はずれない)。
+ * そういう点が 1目もりより近くにないときは、図形の上でいちばん近い点を使う。
+ */
+export function niceOn(p: Vec2, s: DraftCurve, grid: number): Vec2 {
+  if (s.type === "line") return gridPointOnSegment(p, s.a, s.b, grid);
+  const near = nearestOn(p, s);
+  if (!(grid > 0)) return near;
+  let best: Vec2 | null = null;
+  let bestD = grid;
+  for (const k of [0, 1] as const) {
+    const j = 1 - k;
+    for (const v of [Math.floor(near[k] / grid) * grid, Math.ceil(near[k] / grid) * grid]) {
+      const dx = v - s.c[k];
+      if (Math.abs(dx) > s.r) continue;
+      const h = Math.sqrt(s.r * s.r - dx * dx);
+      for (const w of [s.c[j] + h, s.c[j] - h]) {
+        const q: Vec2 = k === 0 ? [v, w] : [w, v];
+        if (s.type === "arc" && !onArcSpan(s, Math.atan2(q[1] - s.c[1], q[0] - s.c[0]))) continue;
+        const dq = dist(q, near);
+        if (dq < bestD) {
+          bestD = dq;
+          best = q;
+        }
+      }
+    }
+  }
+  return best ?? near;
+}
+
 export interface SnapOptions {
   /** 吸いつく点の候補(keyPoints + allIntersections) */
   points: Snap[];
@@ -203,7 +234,7 @@ export interface SnapOptions {
 
 /**
  * 点 p に いちばん合う吸いつき先をさがす。
- * 決める順: はし・まんなか・中心・交点 → 線の上 → 目もり → そのまま
+ * 決める順: はし・まんなか・中心・交点 → 線の上(きりのいい座標) → 目もり → そのまま
  */
 export function findSnap(p: Vec2, o: SnapOptions): Snap {
   let best: Snap | null = null;
@@ -217,17 +248,18 @@ export function findSnap(p: Vec2, o: SnapOptions): Snap {
     }
   }
   if (best) return best;
-  let onBest: Vec2 | null = null;
+  let onBest: DraftCurve | null = null;
   let onD = o.lineRadius;
   for (const s of o.shapes) {
     if (!isCurve(s)) continue;
     const d = distToShape(p, s);
     if (d < onD) {
       onD = d;
-      onBest = nearestOn(p, s);
+      onBest = s;
     }
   }
-  if (onBest) return { at: onBest, kind: "on" };
+  // 線の上: 線からは はずれず、x か y が目もりになる所へ
+  if (onBest) return { at: niceOn(p, onBest, o.grid), kind: "on" };
   if (o.grid > 0) return { at: [Math.round(p[0] / o.grid) * o.grid, Math.round(p[1] / o.grid) * o.grid], kind: "grid" };
   return { at: p, kind: "free" };
 }
