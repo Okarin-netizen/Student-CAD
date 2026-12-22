@@ -19,6 +19,7 @@ import { FRAME_MARGIN, LINE_KINDS, paperInWorld, scaleFactor, type DraftDoc, typ
 import { isoGridLines, isoStraighten, nearestIsoPoint } from "../../draft/isoGrid";
 import { gridStep, toScreen, toWorld, type Viewport } from "../sketch/geometry";
 import { MIDDLE_BUTTON, useMiddlePan } from "../sketch/middlePan";
+import { useDoubleTap } from "../sketch/doubleTap";
 import { Icon } from "../Icon";
 import { toast } from "../store";
 import { NumberPad } from "../NumberPad";
@@ -68,6 +69,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   const [vp, setVp] = useState<Viewport>({ cx: paper.width / 2, cy: paper.height / 2, scale: 2, width: 800, height: 600 });
   /** ホイールを押したままのドラッグで画面を動かす(2026-12-22) */
   const middlePan = useMiddlePan(vp, setVp);
+  const doubleTap = useDoubleTap();
   const [sides, setSides] = useState(6);
   const [straight, setStraight] = useState(false);
   /** いま置いてある点(線・長方形・円などの とちゅう) */
@@ -287,6 +289,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   useEffect(() => setBoxMode(false), [tool]);
 
   const onPointerDown = (e: React.PointerEvent) => {
+    doubleTap.down(e);
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const p = local(e);
     // ホイールを押したら、どの道具でも画面を動かすだけ(点は置かない)
@@ -359,6 +362,10 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
       return;
     }
     if (e.pointerType !== "mouse") setCursor(null);
+    // 線の道具: ダブルクリック(ダブルタップ)したら、1回目で置いた点を最後の点にして、線をかき終える
+    const dbl = !pr.moved && doubleTap.tap(p);
+    if (pr.moved) doubleTap.reset();
+    if (tool === "line" && dbl) return finishChain();
     // 指を置いたまま動かしたとき: 置いた所が1つ目の点、はなした所が次の点
     if (pr.moved && pending.length === 0 && pr.startSnap && tool !== "text" && tool !== "arc") {
       const second = snapAt(p, pr.startSnap.at).at;

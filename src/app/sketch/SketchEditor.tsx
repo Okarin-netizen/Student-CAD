@@ -45,6 +45,7 @@ import { pointerWords, term, type TermKey } from "../terms";
 import { NumberPad, type PadVariable } from "../NumberPad";
 import { referenceCorners } from "./references";
 import { MIDDLE_BUTTON, useMiddlePan } from "./middlePan";
+import { useDoubleTap } from "./doubleTap";
 import { arcPath, bounds, distToArc, distToSegment, fmt, gridStep, positions, textBox, toScreen, toWorld, type Viewport } from "./geometry";
 import { gridPointOnSegment } from "../../math/vec";
 import { TextDialog } from "./TextDialog";
@@ -114,6 +115,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
   const [vp, setVp] = useState<Viewport>({ cx: 30, cy: 20, scale: 6, width: 800, height: 600 });
   /** ホイールを押したままのドラッグで画面を動かす(2026-12-22) */
   const middlePan = useMiddlePan(vp, setVp);
+  const doubleTap = useDoubleTap();
   // かいてある絵をなおすときは「えらぶ」から始める(寸法を直したり点を動かしたりすることが多いため。
   // 「線」から始めると、線をタップしたつもりで新しい線をかき始めてしまっていた。2026-11-21)
   const [tool, setTool] = useState<Tool>(() => (sketch.entities.length > 0 ? "select" : "line"));
@@ -513,6 +515,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
 
   const onPointerDown = (e: React.PointerEvent) => {
     lastPointer.current = e.pointerType;
+    doubleTap.down(e);
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const p = local(e);
     // ホイールを押したら、どの道具でも画面を動かすだけ(点は置かない)
@@ -628,6 +631,10 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
       });
       return;
     }
+    // 線の道具: ダブルクリック(ダブルタップ)したら、1回目で置いた点を最後の点にして、線をかき終える
+    const dbl = !press.moved && doubleTap.tap(p);
+    if (press.moved) doubleTap.reset();
+    if (tool === "line" && dbl) return setPending([]);
     // 描く道具: 押した点と離した点が離れていればドラッグで描いたとみなす
     const end = snapAt(p, pending.at(-1));
     const startSnap = press.moved ? snapAt(press.start) : null;
