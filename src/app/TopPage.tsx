@@ -56,10 +56,22 @@ export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSumma
   return (
     <div className="top-page" data-testid="top-page">
       <header className="top-head">
-        <h1>
-          <Icon name="cube" size={36} stroke={1.5} /> {APP_NAME}
-        </h1>
-        <p>立体を作る・図面をかく CAD</p>
+        <div>
+          <h1>
+            <Icon name="cube" size={36} stroke={1.5} /> {APP_NAME}
+          </h1>
+          <p>立体を作る・図面をかく CAD</p>
+        </div>
+        {/* 先生用の入口は上に置く(2026-12-22)。下の帯にあると、Chromebook(1366×768)では画面の外にかくれて見つけにくかった */}
+        <nav className="top-teacher" aria-label="先生用">
+          <span className="top-teacher-label">先生用</span>
+          <button type="button" className="top-link" onClick={onAssignment} data-testid="top-assignment">
+            <Icon name="assignment" /> 課題を作る
+          </button>
+          <button type="button" className="top-link" onClick={onSummary} data-testid="top-summary">
+            <Icon name="assignment" /> 提出をまとめる
+          </button>
+        </nav>
       </header>
 
       <div className="top-body">
@@ -101,12 +113,6 @@ export function TopPage({ saved, onContinue, onNew, onOpenFile, onAbout, onSumma
         <a className="top-link" href={MANUAL_URL} target="_blank" rel="noreferrer" data-testid="top-manual">
           <Icon name="drawing" /> せつめい書(PDF)
         </a>
-        <button type="button" className="top-link" onClick={onAssignment} data-testid="top-assignment">
-          <Icon name="assignment" /> 課題を作る(先生用)
-        </button>
-        <button type="button" className="top-link" onClick={onSummary} data-testid="top-summary">
-          <Icon name="assignment" /> 提出をまとめる(先生用)
-        </button>
         <button type="button" className="top-link" onClick={onAbout} data-testid="top-about">
           <Icon name="help" /> このアプリについて
         </button>

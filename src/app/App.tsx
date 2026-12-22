@@ -781,10 +781,18 @@ export function App() {
  */
 function StepBarRow({ nextKey, children }: { nextKey: unknown; children: ReactNode }) {
   const ref = useScrollHint<HTMLElement>(nextKey, ".step.next");
+  // スマホで右にボタンがかくれているときに出す「›」。押すと右へ送る(2026-12-22)。
+  // はしのぼかしだけでは、「書き出す」「提出」が右にあることに気づきにくかった
+  const scrollRight = () => ref.current?.scrollBy({ left: ref.current.clientWidth * 0.7, behavior: "smooth" });
   return (
-    <nav className="stepbar" aria-label="作り方の手順" ref={ref}>
-      {children}
-    </nav>
+    <div className="stepbar-wrap">
+      <nav className="stepbar" aria-label="作り方の手順" ref={ref}>
+        {children}
+      </nav>
+      <button type="button" className="stepbar-more" onClick={scrollRight} aria-label="右のボタンを見る" data-testid="stepbar-more">
+        <Icon name="chevron" />
+      </button>
+    </div>
   );
 }
 

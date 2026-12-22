@@ -71,3 +71,23 @@ test("提出のまとめで、できていない条件がマウスをのせな�
   await expect(row).toContainText("1 / 2");
   await expect(row.getByTestId("summary-not-yet")).toHaveText("まだ: 「角を丸める・落とす」を使う");
 });
+
+test("Chromebook の高さでも、トップページの先生用の入口が見える", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await page.goto("/");
+  await expect(page.getByTestId("top-assignment")).toBeInViewport();
+  await expect(page.getByTestId("top-summary")).toBeInViewport();
+});
+
+test("課題カードと3D の操作説明が重ならない", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByTestId("top-assignment").click();
+  await page.getByTestId("assignment-title").fill("コースターを作ろう");
+  await page.getByTestId("assignment-save").click();
+  const card = (await page.getByTestId("assignment-card").boundingBox())!;
+  const howto = (await page.getByTestId("howto-3d").boundingBox())!;
+  const apart = howto.x + howto.width <= card.x || card.x + card.width <= howto.x || howto.y + howto.height <= card.y || card.y + card.height <= howto.y;
+  expect(apart).toBe(true);
+});
