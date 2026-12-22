@@ -44,6 +44,7 @@ import { checkSketch, hasIssues, type SketchIssues } from "../../sketch/sketchCh
 import { pointerWords, term, type TermKey } from "../terms";
 import { NumberPad, type PadVariable } from "../NumberPad";
 import { referenceCorners } from "./references";
+import { MIDDLE_BUTTON, useMiddlePan } from "./middlePan";
 import { arcPath, bounds, distToArc, distToSegment, fmt, gridStep, positions, textBox, toScreen, toWorld, type Viewport } from "./geometry";
 import { gridPointOnSegment } from "../../math/vec";
 import { TextDialog } from "./TextDialog";
@@ -111,6 +112,8 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
   const [underlayOpen, setUnderlayOpen] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   const [vp, setVp] = useState<Viewport>({ cx: 30, cy: 20, scale: 6, width: 800, height: 600 });
+  /** ホイールを押したままのドラッグで画面を動かす(2026-12-22) */
+  const middlePan = useMiddlePan(vp, setVp);
   // かいてある絵をなおすときは「えらぶ」から始める(寸法を直したり点を動かしたりすることが多いため。
   // 「線」から始めると、線をタップしたつもりで新しい線をかき始めてしまっていた。2026-11-21)
   const [tool, setTool] = useState<Tool>(() => (sketch.entities.length > 0 ? "select" : "line"));
@@ -512,6 +515,8 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     lastPointer.current = e.pointerType;
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const p = local(e);
+    // ホイールを押したら、どの道具でも画面を動かすだけ(点は置かない)
+    if (middlePan.begin(e, p)) return;
     pointers.current.set(e.pointerId, p);
     if (pointers.current.size === 2) {
       // 2本指: 拡大縮小と移動。1本目の操作は取り消す
@@ -528,6 +533,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
 
   const onPointerMove = (e: React.PointerEvent) => {
     const p = local(e);
+    if (middlePan.move(e, p)) return;
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, p);
     const g = gesture.current;
     if (g && pointers.current.size >= 2) {
@@ -581,6 +587,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
 
   const onPointerUp = (e: React.PointerEvent) => {
     const p = local(e);
+    if (middlePan.end(e)) return;
     pointers.current.delete(e.pointerId);
     if (gesture.current) {
       if (pointers.current.size === 0) gesture.current = null;
@@ -1001,8 +1008,11 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
             if (pressRef.current?.pointerId === e.pointerId) undoDragPreview();
             pressRef.current = null;
             gesture.current = null;
+            middlePan.cancel();
           }}
           onPointerLeave={(e) => e.pointerType === "mouse" && !pressRef.current && setCursor(null)}
+          // ホイールを押したときにブラウザの自動スクロールが出ないようにする(Windows の Chrome など)
+          onMouseDown={(e) => e.button === MIDDLE_BUTTON && e.preventDefault()}
           onWheel={(e) => {
             const p = local(e);
             const anchor = toWorld(vp, p);

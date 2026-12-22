@@ -161,7 +161,8 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    // ホイールを押したままのドラッグでも動かす(2026-12-22。2D の画面と同じにした。大きくするのはホイールを回す)
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
 
     // ビューキューブ
     const cubeHost = cubeRef.current!;
@@ -258,7 +259,9 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       if (e.isPrimary) touching.clear();
       touching.add(e.pointerId);
       // 2本目の指が置かれたら、ズーム・移動の操作なので、タップとしては数えない
-      down = touching.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+      // マウスの右・ホイールのボタンは画面を動かす操作なので、タップとしては数えない(2026-12-22)
+      const otherButton = e.pointerType === "mouse" && e.button !== 0;
+      down = touching.size === 1 && !otherButton ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
       if (down) hover(e);
     };
     /** 指がはなれた・とり消された(OS のジェスチャーなど)ときに、指の記録を消す */
@@ -328,6 +331,8 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
     // onUp のあとに指の記録を消す(onUp では、まだ指が数に入っている)
     renderer.domElement.addEventListener("pointerup", onRelease);
     renderer.domElement.addEventListener("pointercancel", onRelease);
+    // ホイールを押したときにブラウザの自動スクロールが出ないようにする(2026-12-22)
+    renderer.domElement.addEventListener("mousedown", (e) => e.button === 1 && e.preventDefault());
 
     const onCube = (e: PointerEvent) => {
       const rect = cubeRenderer.domElement.getBoundingClientRect();
@@ -502,7 +507,7 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
       {showHowTo && (
         <div className="howto" role="note" data-testid="howto-3d">
           {mouseFirst
-            ? "ドラッグでまわす ・ 右ドラッグで動かす ・ ホイールで大きくする"
+            ? "ドラッグでまわす ・ 右かホイールを押してドラッグで動かす ・ ホイールで大きくする"
             : "1本指でまわす ・ 2本指で動かす ・ つまんで大きくする"}
         </div>
       )}
