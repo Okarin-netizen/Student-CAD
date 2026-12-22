@@ -3659,3 +3659,83 @@ button.template.primary small {
 .summary-checks {
   min-width: 9em;
 }
+
+/* トップページの先生用の入口(2026-12-22)。見出しの右に、小さな わくでまとめる */
+.top-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.top-teacher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r2);
+}
+
+.top-teacher-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+/* スマホでは1行に入るよう、先生用の入口を小さくする */
+@media (max-width: 600px) {
+  .top-teacher {
+    flex-wrap: nowrap;
+    padding: 2px 4px 2px 10px;
+  }
+  .top-teacher .top-link {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+}
+
+/* 課題カードがあるときは、3D の操作説明を左に寄せて、カードと重ならないようにする(2026-12-22)。
+   スマホは課題カードが下に出るので、そのまま */
+@media (min-width: 601px) and (min-height: 501px) {
+  .stage:has(> .assignment-card) .howto {
+    left: 12px;
+    transform: none;
+    max-width: calc(100% - 124px - min(340px, 100% - 140px) - 24px);
+    white-space: normal;
+  }
+}
+
+/* 手順バーの右はしの「›」(スマホで右にボタンがかくれているときだけ出す。2026-12-22) */
+.stepbar-wrap {
+  position: relative;
+}
+
+.stepbar-more {
+  display: none;
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+  .stepbar-wrap:has(> .stepbar.more-right) > .stepbar-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 0;
+    top: 10px;
+    bottom: env(safe-area-inset-bottom);
+    width: 36px;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: -6px 0 8px -4px #0002;
+  }
+}

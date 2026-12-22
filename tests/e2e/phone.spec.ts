@@ -144,3 +144,15 @@ test("2D製図: はみ出さず、指で長方形をかける", async ({ page })
   await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height * 0.7);
   await expect(canvas).toHaveAttribute("data-shapes", "4");
 });
+
+test("手順バーの右にボタンがかくれているときは「›」が出て、押すと右のボタンが見える(2026-12-22)", async ({ page }) => {
+  const more = page.getByTestId("stepbar-more");
+  await expect(more).toBeVisible();
+  // 「›」を何回か押すと いちばん右の「ARで見る」まで届き、そこで「›」は消える
+  for (let i = 0; i < 6 && (await more.isVisible()); i++) {
+    await more.tap();
+    await page.waitForTimeout(400);
+  }
+  await expect(more).toBeHidden();
+  await expectInsideViewport(page, page.getByTestId("open-ar"));
+});
