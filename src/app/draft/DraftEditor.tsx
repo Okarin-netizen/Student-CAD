@@ -7,7 +7,7 @@
 //
 // 指の操作:
 // - タップで点を置く。指を置いたまま動かして はなすと、そこが次の点になる
-// - 2本指で 動かす・広げる/ちぢめる。マウスはホイールで拡大、「えらぶ」で何もない所をドラッグすると動く
+// - 2本指で 動かす・広げる/ちぢめる。マウスはホイールで拡大、ホイールを押したままドラッグか、「えらぶ」で何もない所をドラッグすると動く
 // - 点は、近くの はし・まんなか・中心・交点・目もり に吸いつく(Jw_cad の読取点のかわり)
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { KIND_LABEL } from "../../draft/exportDraft";
 import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, type Snap } from "../../draft/geometry";
 import { FRAME_MARGIN, LINE_KINDS, paperInWorld, scaleFactor, type DraftDoc, type DraftShape, type DraftText, type LineKind, type Vec2 } from "../../draft/types";
 import { gridStep, toScreen, toWorld, type Viewport } from "../sketch/geometry";
+import { MIDDLE_BUTTON, useMiddlePan } from "../sketch/middlePan";
 import { Icon } from "../Icon";
 import { toast } from "../store";
 import { NumberPad } from "../NumberPad";
@@ -63,6 +64,8 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   const f = scaleFactor(doc.scale);
   const paper = paperInWorld(doc);
   const [vp, setVp] = useState<Viewport>({ cx: paper.width / 2, cy: paper.height / 2, scale: 2, width: 800, height: 600 });
+  /** ホイールを押したままのドラッグで画面を動かす(2026-12-22) */
+  const middlePan = useMiddlePan(vp, setVp);
   const [sides, setSides] = useState(6);
   const [straight, setStraight] = useState(false);
   /** いま置いてある点(線・長方形・円などの とちゅう) */
@@ -275,6 +278,8 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const p = local(e);
+    // ホイールを押したら、どの道具でも画面を動かすだけ(点は置かない)
+    if (middlePan.begin(e, p)) return;
     pointers.current.set(e.pointerId, p);
     if (pointers.current.size === 2) {
       press.current = null;
@@ -290,6 +295,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
 
   const onPointerMove = (e: React.PointerEvent) => {
     const p = local(e);
+    if (middlePan.move(e, p)) return;
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, p);
     const g = gesture.current;
     if (g && pointers.current.size >= 2) {
@@ -319,6 +325,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
 
   const onPointerUp = (e: React.PointerEvent) => {
     const p = local(e);
+    if (middlePan.end(e)) return;
     pointers.current.delete(e.pointerId);
     if (gesture.current) {
       if (pointers.current.size === 0) gesture.current = null;
@@ -596,8 +603,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
             pointers.current.delete(e.pointerId);
             press.current = null;
             gesture.current = null;
+            middlePan.cancel();
           }}
           onPointerLeave={(e) => e.pointerType === "mouse" && !press.current && setCursor(null)}
+          // ホイールを押したときにブラウザの自動スクロールが出ないようにする(Windows の Chrome など)
+          onMouseDown={(e) => e.button === MIDDLE_BUTTON && e.preventDefault()}
           onWheel={(e) => {
             const p = local(e);
             const anchor = toWorld(vp, p);
