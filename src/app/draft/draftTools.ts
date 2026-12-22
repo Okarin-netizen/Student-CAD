@@ -67,7 +67,7 @@ export const toolInfo = (t: DraftTool): ToolInfo => [...DRAW_TOOLS, ...MODIFY_TO
 /** かく道具で、1つ目の点を置いたあとの案内 */
 export function drawStepHint(tool: DraftTool, placed: number): string | null {
   const slide = "(指を置いたまま動かすと、大きさを見ながら決められます)";
-  if (tool === "line") return `次の点をタップ${slide}`;
+  if (tool === "line") return `次の点をタップ。最後の点はダブルタップで終わる${slide}`;
   if (tool === "rect") return `反対の角をタップ${slide}`;
   if (tool === "circle" || tool === "polygon") return `大きさを決める点をタップ${slide}`;
   if (tool === "arc") return placed === 1 ? "円弧の始まりの点をタップ" : "円弧の終わりの点をタップ";
