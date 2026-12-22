@@ -42,6 +42,21 @@ describe("次に押すボタン", () => {
     expect(g.next).toBe("export");
     expect(g.notReady).toEqual({});
   });
+
+  it("課題の「〇〇を使う」がまだなら、「書き出す」より先にその作業が次になる(2026-12-22)", () => {
+    const doc = docWith(rectSketch(10, 10), extrude("sk1"));
+    const withUses = (feature: "fillet" | "mirror" | "primitive") => ({
+      ...doc,
+      assignment: { title: "課題", instructions: "", checks: [{ id: "c1", kind: "uses" as const, feature }] },
+    });
+    expect(stepGuide(withUses("fillet"), true).next).toBe("fillet");
+    expect(stepGuide(withUses("mirror"), true).next).toBe("more");
+    // 「形をおく」は手順バーの みどりにできないので、そのまま「書き出す」
+    expect(stepGuide(withUses("primitive"), true).next).toBe("export");
+    // もう使っていれば「書き出す」
+    const used = { ...withUses("fillet"), features: [...doc.features, { id: "f1", type: "fillet", name: "角を丸める1", edges: [], radius: 1 } as never] };
+    expect(stepGuide(used, true).next).toBe("export");
+  });
 });
 
 describe("れきしの言葉", () => {

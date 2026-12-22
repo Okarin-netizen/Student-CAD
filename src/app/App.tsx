@@ -621,7 +621,7 @@ export function App() {
               icon="more"
               label="そのほか"
               testId="open-more"
-              buttonClass="step"
+              buttonClass={guide.next === "more" ? "step next" : "step"}
               onNotReady={guide.notReady.more ? () => toast(guide.notReady.more!) : undefined}
               menuLabel="そのほかの作業" menuClass="more-menu" items={moreMenu} closeKey={mode} />
           </div>
@@ -659,6 +659,11 @@ export function App() {
           onOpenFile={() => fileRef.current?.click()}
           onAbout={() => setDialog("about")}
           onSummary={() => setDialog("summary")}
+          onAssignment={() => {
+            // いまの作品(なければ白紙)を始まりの形にして、課題を作る画面を開く。どの作品が始まりの形になるかは、その画面に出す
+            setAtTop(false);
+            setDialog("assignment");
+          }}
           onDraft={() => {
             setAtTop(false);
             setDraft({});
@@ -688,7 +693,7 @@ export function App() {
 
       {dialog === "new" && <NewDialog hasWork={s.doc.features.length > 0} onPick={startFrom} onClose={() => setDialog(null)} />}
       {dialog === "assignment" && (
-        <AssignmentEditor initial={s.doc.assignment} onSave={setAssignment} onExport={exportAssignment} onClose={() => setDialog(null)} />
+        <AssignmentEditor initial={s.doc.assignment} workName={s.doc.name} workSteps={s.doc.features.length} onSave={setAssignment} onExport={exportAssignment} onClose={() => setDialog(null)} />
       )}
       {dialog === "submit" && clientRef.current && (
         <SubmitDialog client={clientRef.current} doc={docForSave(s)} checks={checks} measure={s.result?.measure ?? null} onClose={() => setDialog(null)} />

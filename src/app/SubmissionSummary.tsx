@@ -123,8 +123,16 @@ export function SubmissionSummary({ onClose }: Props) {
                       {r.title}
                       {r.assignment && <small className="muted block">課題: {r.assignment}</small>}
                     </td>
-                    <td className={r.checks && r.checks.every((c) => c.ok) ? "ok nowrap" : "nowrap"} title={(r.checks ?? []).filter((c) => !c.ok).map((c) => `まだ: ${c.label}`).join("\n")}>
-                      {checksText(r) || <span className="muted">—</span>}
+                    <td className={r.checks && r.checks.every((c) => c.ok) ? "ok summary-checks" : "summary-checks"}>
+                      <span className="nowrap">{checksText(r) || <span className="muted">—</span>}</span>
+                      {/* できていない条件を、マウスをのせなくても見えるように出す(タブレットでは見られなかった。2026-12-22) */}
+                      {(r.checks ?? [])
+                        .filter((c) => !c.ok)
+                        .map((c) => (
+                          <small key={c.label} className="muted block" data-testid="summary-not-yet">
+                            まだ: {c.label}
+                          </small>
+                        ))}
                     </td>
                     <td className="nowrap">{sizeText(r.measure) || <span className="muted">—</span>}</td>
                     <td className="nowrap">{r.measure ? `${fmt(r.measure.volume / 1000)} cm³` : <span className="muted">—</span>}</td>

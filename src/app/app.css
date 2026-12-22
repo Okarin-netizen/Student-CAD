@@ -3645,3 +3645,17 @@ button.template.primary small {
     display: none;
   }
 }
+
+/* 課題を作る画面: どの作品が生徒の始まりの形になるか(2026-12-22) */
+.assignment-start {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  background: var(--bg);
+  font-weight: 700;
+}
+
+/* 提出のまとめ: できていない条件を、数のすぐ下に出す(2026-12-22) */
+.summary-checks {
+  min-width: 9em;
+}

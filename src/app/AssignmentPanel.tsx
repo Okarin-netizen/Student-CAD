@@ -55,6 +55,9 @@ export function AssignmentCard({ assignment, results }: { assignment: Assignment
 
 interface EditorProps {
   initial: Assignment | undefined;
+  /** 始まりの形になる、いまの作品の名前と作業の数(どの作品を配るのか、先生が分かるように出す) */
+  workName: string;
+  workSteps: number;
   onSave: (a: Assignment | undefined) => void;
   /** 課題ファイルとして書き出す(保存してから) */
   onExport: (a: Assignment) => void;
@@ -67,7 +70,7 @@ const USE_KEYS = Object.keys(USE_WORDS) as (keyof typeof USE_WORDS)[];
  * 先生が課題を作る画面。いまの作品(作りかけの形)が、そのまま生徒の始まりの形になる。
  * 条件の数は空欄にすると「制限なし」。
  */
-export function AssignmentEditor({ initial, onSave, onExport, onClose }: EditorProps) {
+export function AssignmentEditor({ initial, workName, workSteps, onSave, onExport, onClose }: EditorProps) {
   useEscape(onClose);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [instructions, setInstructions] = useState(initial?.instructions ?? "");
@@ -97,7 +100,12 @@ export function AssignmentEditor({ initial, onSave, onExport, onClose }: EditorP
     <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog assignment-editor" role="dialog" aria-label="課題を作る">
         <h3>課題を作る(先生用)</h3>
-        <p className="muted">いまの作品の形が、生徒が始めるときの形になります。白紙から始めさせたいときは、先に「新しく」で白紙にしてください。</p>
+        <p className="muted">
+          いまの作品の形が、生徒が始めるときの形になります。白紙から始めさせたいときは、先に「ファイル」→「新しく作る」で白紙にしてください。
+        </p>
+        <p className="assignment-start" data-testid="assignment-start">
+          始まりの形: {workSteps === 0 ? "白紙(何もない)" : `「${workName}」(作業 ${workSteps} こ)`}
+        </p>
         <label className="field">
           課題の名前
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例: 名札を作ろう" data-testid="assignment-title" />
