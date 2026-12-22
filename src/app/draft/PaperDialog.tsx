@@ -3,20 +3,21 @@
 
 // 2D製図の 用紙と縮尺をえらぶ画面。2026-12-12 追加。
 // 新しく作るときと、「用紙・縮尺」ボタンから出す。
+// 2026-12-22: 用紙のマス目(四角い方眼・斜眼紙)をえらべるようにした。
 
 import { useState } from "react";
-import { SCALES, scaleLabel, type DraftScale, type PaperOrientation } from "../../draft/types";
+import { SCALES, scaleLabel, type DraftScale, type PaperOrientation, type PaperSheet } from "../../draft/types";
 import { useEscape } from "../useEscape";
 
 interface Props {
   title: string;
   okText: string;
-  initial: { orientation: PaperOrientation; scale: DraftScale; titleBlock: boolean };
+  initial: { orientation: PaperOrientation; scale: DraftScale; titleBlock: boolean; sheet: PaperSheet };
   /** 新しく作るときだけ、作品の名前も入れる */
   askName?: boolean;
   /** 上に出す注意(いまの図面を閉じる、など) */
   warning?: string;
-  onOk: (v: { name?: string; orientation: PaperOrientation; scale: DraftScale; titleBlock: boolean }) => void;
+  onOk: (v: { name?: string; orientation: PaperOrientation; scale: DraftScale; titleBlock: boolean; sheet: PaperSheet }) => void;
   onCancel: () => void;
 }
 
@@ -29,11 +30,18 @@ const SCALE_USE: Record<string, string> = {
   "1:10": "とても大きい物(机・部屋)",
 };
 
+/** マス目の名前と使いどころ */
+const SHEETS: { id: PaperSheet; name: string; use: string }[] = [
+  { id: "square", name: "方眼", use: "四角いマス。正面図・平面図・側面図に" },
+  { id: "iso", name: "斜眼紙", use: "30° ななめのマス。等角図に" },
+];
+
 export function PaperDialog({ title, okText, initial, askName, warning, onOk, onCancel }: Props) {
   const [orientation, setOrientation] = useState(initial.orientation);
   const [scale, setScale] = useState(initial.scale);
   const [name, setName] = useState("図面");
   const [titleBlock, setTitleBlock] = useState(initial.titleBlock);
+  const [sheet, setSheet] = useState(initial.sheet);
   useEscape(onCancel);
   const same = (a: DraftScale, b: DraftScale) => a.paper === b.paper && a.real === b.real;
 
@@ -71,6 +79,17 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
             })}
           </div>
         </div>
+        <div className="field">
+          <span>マス目</span>
+          <div className="segmented" role="radiogroup">
+            {SHEETS.map((m) => (
+              <button key={m.id} type="button" role="radio" aria-checked={sheet === m.id} className={sheet === m.id ? "active" : ""} onClick={() => setSheet(m.id)} data-testid={`draft-sheet-${m.id}`}>
+                {m.name}
+              </button>
+            ))}
+          </div>
+          <small className="muted">{SHEETS.find((m) => m.id === sheet)?.use}</small>
+        </div>
         <label className="check">
           <input type="checkbox" checked={titleBlock} onChange={(e) => setTitleBlock(e.target.checked)} data-testid="draft-title-block" />
           表題欄をつける(図面の名前・尺度・学籍番号と氏名・日付)
@@ -80,7 +99,7 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
           <button type="button" onClick={onCancel} data-testid="draft-paper-cancel">
             やめる
           </button>
-          <button type="button" className="primary" onClick={() => onOk({ name: askName ? name.trim() || "図面" : undefined, orientation, scale, titleBlock })} data-testid="draft-paper-ok">
+          <button type="button" className="primary" onClick={() => onOk({ name: askName ? name.trim() || "図面" : undefined, orientation, scale, titleBlock, sheet })} data-testid="draft-paper-ok">
             {okText}
           </button>
         </div>

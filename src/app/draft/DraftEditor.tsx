@@ -9,12 +9,14 @@
 // - タップで点を置く。指を置いたまま動かして はなすと、そこが次の点になる
 // - 2本指で 動かす・広げる/ちぢめる。マウスはホイールで拡大、「えらぶ」で何もない所をドラッグすると動く
 // - 点は、近くの はし・まんなか・中心・交点・目もり に吸いつく(Jw_cad の読取点のかわり)
+// - 2026-12-22: 用紙が斜眼紙のときは、ななめの目の交点に吸いつき、線は 30°・90°・150° にそろう
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addShapes, deleteShapes, makeArc, makeCircle, makeLine, makePolygon, makeRect, makeText, pointAtLength, rectCorner, setKind, updateText } from "../../draft/edit";
 import { KIND_LABEL } from "../../draft/exportDraft";
-import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, type Snap } from "../../draft/geometry";
+import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, isCurve, type Snap } from "../../draft/geometry";
 import { FRAME_MARGIN, LINE_KINDS, paperInWorld, scaleFactor, type DraftDoc, type DraftShape, type DraftText, type LineKind, type Vec2 } from "../../draft/types";
+import { isoGridLines, isoStraighten, nearestIsoPoint } from "../../draft/isoGrid";
 import { gridStep, toScreen, toWorld, type Viewport } from "../sketch/geometry";
 import { Icon } from "../Icon";
 import { toast } from "../store";
@@ -129,12 +131,21 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   // ---- 吸いつき ----
   const snapPoints = useMemo(() => [...keyPoints(doc.shapes), ...allIntersections(doc.shapes)], [doc.shapes]);
   const grid = gridStep(vp.scale);
+  const iso = doc.sheet === "iso";
   const snapAt = (screen: Vec2, from?: Vec2): Snap => {
     const w = toWorld(vp, screen);
-    let s = findSnap(w, { points: snapPoints, shapes: doc.shapes, pointRadius: SNAP_PX / vp.scale, lineRadius: LINE_PX / vp.scale, grid });
+    // 斜眼紙のときは、四角い目もりのかわりに ななめの目の交点に吸いつく(はし・交点・線の上 が先)
+    let s = findSnap(w, { points: snapPoints, shapes: doc.shapes, pointRadius: SNAP_PX / vp.scale, lineRadius: LINE_PX / vp.scale, grid: iso ? 0 : grid });
+    if (iso && s.kind === "free") s = { at: nearestIsoPoint(w, grid), kind: "grid" };
+    // 斜眼紙で「線の上」のときは、その線が目の交点を通っていれば交点に置く(等角図の軸の線は1マスごとに通る)
+    if (iso && s.kind === "on") {
+      const q = nearestIsoPoint(s.at, grid);
+      if (dist(q, s.at) < grid / 2 && doc.shapes.some((sh) => isCurve(sh) && distToShape(q, sh) < 1e-6)) s = { at: q, kind: "on" };
+    }
     // 線は、横・縦の近くなら まっすぐにそろえる(「まっすぐ」がオンなら必ず)。はし などに吸いついたときは そのまま
+    // 斜眼紙では 横・縦のかわりに 等角図の軸(30°・90°・150°)にそろえ、長さは1マスごとにする
     if (from && tool === "line" && (straight || s.kind === "grid" || s.kind === "free")) {
-      const at = straighten(from, s.at, straight);
+      const at = iso ? isoStraighten(from, s.at, straight, s.kind === "grid" ? grid : 0) : straighten(from, s.at, straight);
       if (at !== s.at) s = { at, kind: s.kind === "free" || s.kind === "grid" ? s.kind : "free" };
     }
     return s;
@@ -434,6 +445,14 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   /** マス目(用紙の中だけ。5マスごとに こく) */
   const gridLines = useMemo(() => {
     const out: { x1: number; y1: number; x2: number; y2: number; major: boolean }[] = [];
+    if (iso) {
+      // 斜眼紙: たて・30°・150° の線(src/draft/isoGrid.ts)
+      for (const g of isoGridLines(paper.width, paper.height, grid)) {
+        const [a, b] = [S(g.a), S(g.b)];
+        out.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], major: g.major });
+      }
+      return out;
+    }
     const nx = Math.floor(paper.width / grid);
     const ny = Math.floor(paper.height / grid);
     if (nx > 400 || ny > 400) return out;
@@ -447,7 +466,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vp, grid, paper.width, paper.height]);
+  }, [vp, grid, paper.width, paper.height, iso]);
 
   /** 寸法・斜線を、線・矢印・文字にしてかく */
   const renderAnno = (s: DraftShape, parts: AnnoParts, cls: string, key: string) => (
@@ -589,6 +608,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
           className="sk-canvas draft-canvas"
           data-testid="draft-canvas"
           data-shapes={doc.shapes.length}
+          data-sheet={iso ? "iso" : "square"}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -812,8 +832,10 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
           </button>
         )}
         {tool === "line" && (
-          <button type="button" className={straight ? "active" : ""} aria-pressed={straight} onClick={() => setStraight((v) => !v)} data-testid="draft-straight" data-tip="オンにすると、線が横か縦だけになります(オフでも、横・縦の近くでは まっすぐにそろえます)">
-            まっすぐ(横・縦)
+          <button type="button" className={straight ? "active" : ""} aria-pressed={straight} onClick={() => setStraight((v) => !v)} data-testid="draft-straight"
+            data-tip={iso ? "オンにすると、線が 等角図の3つの向き(右上・たて・左上)だけになります(オフでも、その近くでは そろえます)" : "オンにすると、線が横か縦だけになります(オフでも、横・縦の近くでは まっすぐにそろえます)"}
+          >
+            {iso ? "まっすぐ(ななめ・たて)" : "まっすぐ(横・縦)"}
           </button>
         )}
         <button type="button" onClick={() => fit()} data-testid="draft-fit" data-tip="用紙ぜんたいが見える大きさにもどします">

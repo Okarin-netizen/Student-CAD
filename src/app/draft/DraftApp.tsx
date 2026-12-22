@@ -161,7 +161,7 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
 
   const fileMenu: MenuItem[] = [
     { id: "draft-file-top", icon: "home", label: "トップページへ", run: onTop },
-    { id: "draft-file-new", icon: "blank", label: "新しく作る", desc: "用紙と縮尺をえらんで、白紙から", run: () => setDialog("new") },
+    { id: "draft-file-new", icon: "blank", label: "新しく作る", desc: "用紙・縮尺・マス目をえらんで、白紙から", run: () => setDialog("new") },
     { id: "draft-file-open", icon: "open", label: "ファイルをひらく", desc: "保存した図面(.draft.json)・DXF", run: () => fileRef.current?.click() },
     { id: "draft-file-save", icon: "save", label: "ファイルに保存", desc: "あとで続きをかける", run: saveFile },
     { id: "draft-print", icon: "print", label: "印刷 / PDF", desc: `A4 ${doc.orientation === "landscape" ? "横" : "縦"}・${scaleLabel(doc.scale)}`, run: print },
@@ -206,8 +206,8 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
           </button>
         </div>
         <div className="topbar-group end">
-          <button type="button" onClick={() => setDialog("paper")} data-testid="draft-open-paper" data-tip="用紙の向き(横・縦)と縮尺(1:2 など)を変えます">
-            <Icon name="blank" /> <span className="btn-label">A4{doc.orientation === "landscape" ? "横" : "縦"} {scaleLabel(doc.scale)}</span>
+          <button type="button" onClick={() => setDialog("paper")} data-testid="draft-open-paper" data-tip="用紙の向き(横・縦)と縮尺(1:2 など)、マス目(方眼・斜眼紙)を変えます">
+            <Icon name="blank" /> <span className="btn-label">A4{doc.orientation === "landscape" ? "横" : "縦"} {scaleLabel(doc.scale)}{doc.sheet === "iso" ? " 斜眼紙" : ""}</span>
           </button>
           <DropMenu icon="folder" label="ファイル" testId="draft-file-menu" menuLabel="ファイル" menuClass="file-menu" items={fileMenu} />
           <input
@@ -235,9 +235,9 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
           okText="この用紙でかく"
           askName
           warning={doc.shapes.length > 0 ? `いまの図面「${doc.name}」は閉じます。残したいときは、先に「ファイル」→「ファイルに保存」してください。` : undefined}
-          initial={{ orientation: "landscape", scale: { paper: 1, real: 1 }, titleBlock: true }}
-          onOk={({ name, orientation, scale, titleBlock }) => {
-            replaceDraft({ ...newDraft(name, orientation, scale), titleBlock });
+          initial={{ orientation: "landscape", scale: { paper: 1, real: 1 }, titleBlock: true, sheet: "square" }}
+          onOk={({ name, orientation, scale, titleBlock, sheet }) => {
+            replaceDraft({ ...newDraft(name, orientation, scale), titleBlock, sheet });
             setDialog(null);
           }}
           onCancel={() => setDialog(null)}
@@ -245,11 +245,11 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
       )}
       {dialog === "paper" && (
         <PaperDialog
-          title="用紙と縮尺"
+          title="用紙・縮尺・マス目"
           okText="変える"
-          initial={{ orientation: doc.orientation, scale: doc.scale, titleBlock: doc.titleBlock !== false }}
-          onOk={({ orientation, scale, titleBlock }) => {
-            commitDraft({ ...doc, orientation, scale, titleBlock });
+          initial={{ orientation: doc.orientation, scale: doc.scale, titleBlock: doc.titleBlock !== false, sheet: doc.sheet ?? "square" }}
+          onOk={({ orientation, scale, titleBlock, sheet }) => {
+            commitDraft({ ...doc, orientation, scale, titleBlock, sheet });
             setDialog(null);
           }}
           onCancel={() => setDialog(null)}

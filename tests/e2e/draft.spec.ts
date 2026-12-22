@@ -373,3 +373,32 @@ test("かき始めの点を「もどす」「やめる」Esc で取り消せる(
   await page.getByTestId("draft-undo").click();
   await expect(canvas).toHaveAttribute("data-shapes", "0");
 });
+
+test("斜眼紙をえらぶと、ななめのマスが出て、線が等角図の向き(30°)と目の交点にそろう", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("top-draft").click();
+  await page.getByTestId("draft-sheet-iso").click();
+  await page.getByTestId("draft-paper-ok").click();
+  const canvas = page.getByTestId("draft-canvas");
+  await expect(canvas).toHaveAttribute("data-sheet", "iso");
+  await expect(page.getByTestId("draft-open-paper")).toContainText("斜眼紙");
+  const box = (await canvas.boundingBox())!;
+
+  // 右上へ だいたい 30° に引く(少しずれていても、軸にそろう)
+  await page.getByTestId("draft-tool-line").click();
+  await page.mouse.click(box.x + 300, box.y + 400);
+  await page.mouse.click(box.x + 500, box.y + 283);
+  await page.getByTestId("draft-line-end").click();
+  await expect(canvas).toHaveAttribute("data-shapes", "1");
+  const l = canvas.locator('line[data-type="line"]').first();
+  const [x1, y1, x2, y2] = await Promise.all(["x1", "y1", "x2", "y2"].map(async (k) => Number(await l.getAttribute(k))));
+  const ang = (Math.atan2(y1 - y2, x2 - x1) * 180) / Math.PI; // 画面は下が +y
+  expect(Math.abs(Math.abs(ang) - 30)).toBeLessThan(0.5);
+
+  // 用紙のダイアログを開くと、斜眼紙がえらばれている。方眼にもどせる
+  await page.getByTestId("draft-open-paper").click();
+  await expect(page.getByTestId("draft-sheet-iso")).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("draft-sheet-square").click();
+  await page.getByTestId("draft-paper-ok").click();
+  await expect(canvas).toHaveAttribute("data-sheet", "square");
+});
