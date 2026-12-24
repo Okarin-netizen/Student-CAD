@@ -27,9 +27,10 @@ import {
   addPolygon,
   addRectangle,
   addSizeDimensions,
+  addSpline,
   addText,
   deleteItems,
-  isCurve,
+  isOutline,
   drag,
   setDimension,
   settle,
@@ -49,6 +50,7 @@ import { useDoubleTap } from "./doubleTap";
 import { arcPath, bounds, distToArc, distToSegment, fmt, gridStep, positions, textBox, toScreen, toWorld, type Viewport } from "./geometry";
 import { gridPointOnSegment } from "../../math/vec";
 import { TextDialog } from "./TextDialog";
+import { nearestOnPolyline, simplifyStroke, splinePolyline, splineSvgPath } from "../../math/spline";
 import { Icon } from "../Icon";
 import { CONSTRAINT_MEANING, TOOLS, nextStepHint, type Tool } from "./tools";
 
@@ -105,6 +107,8 @@ type NewDimension = DimensionConstraint extends infer C ? (C extends DimensionCo
 
 const HIT_PX = 22;
 const MOVE_PX = 6;
+/** 指でなぞった曲線を へらすとき、けずる ゆれの大きさ(px)。2026-12-24 */
+const STROKE_TOL_PX = 4;
 /** きまりの記号(水平・垂直など)の大きさと、線からのはなれ方(px)。指でさわれる大きさにする(2026-11-10) */
 const GLYPH_SIZE = 28;
 const GLYPH_GAP = 24;
@@ -133,6 +137,8 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
   /** 文字を入れる・なおすダイアログ */
   const [textDialog, setTextDialog] = useState<{ title: string; text: string; size: number; submit: (text: string, size: number) => void } | null>(null);
   const pressRef = useRef<Press | null>(null);
+  /** 曲線の道具で、指でなぞっている線(画面の座標)。2026-12-24 */
+  const [stroke, setStroke] = useState<Vec2[] | null>(null);
   const pointers = useRef(new Map<number, Vec2>());
   const gesture = useRef<{ dist: number; mid: Vec2; vp: Viewport } | null>(null);
   const labelsRef = useRef<Label[]>([]);
@@ -318,11 +324,40 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
       if (e.type === "line") consider({ kind: "curve", id: e.id }, distToSegment(w, pos.get(e.p1)!, pos.get(e.p2)!), tol);
       if (e.type === "circle") consider({ kind: "curve", id: e.id }, Math.abs(Math.hypot(w[0] - pos.get(e.c)![0], w[1] - pos.get(e.c)![1]) - e.r), tol);
       if (e.type === "arc") consider({ kind: "curve", id: e.id }, distToArc(w, pos.get(e.c)!, e.r, e.a0, e.a1), tol);
+      if (e.type === "spline") consider({ kind: "curve", id: e.id }, nearestOnPolyline(w, splineXY(e)).d, tol);
     }
     return best ? (best as { hit: Hit }).hit : null;
   };
 
+  /** 曲線を短い線の点列にする(当たり判定・赤いふちどり用) */
+  const splineXY = (e: Extract<SketchEntity, { type: "spline" }>) => splinePolyline(e.points.map((id) => pos.get(id) ?? [0, 0]), !!e.closed);
+
   // ---- 図形を足す ----
+
+  /** 曲線を、置いた点でかき終える(閉じていない曲線。点が1つだけなら やめる) */
+  const finishSpline = (pts: Snap[] = pending, closed = false) => {
+    setPending([]);
+    if (pts.length < (closed ? 3 : 2)) return;
+    commit(addSpline(data, pts.map((p) => p.spec), closed).sketch);
+  };
+
+  /**
+   * 指でなぞった線を曲線にする(2026-12-24)。はしは 点・下がきの角などに吸いつける。
+   * 終わりが始まりの近くなら、閉じた曲線にする。
+   */
+  const finishStroke = (screenPts: Vec2[], endScreen: Vec2) => {
+    const simple = simplifyStroke([...screenPts, endScreen], STROKE_TOL_PX);
+    if (simple.length < 2) return;
+    const closed = simple.length >= 4 && dist(screenPts[0], endScreen) < HIT_PX;
+    const pts: Snap[] = simple.map((q) => {
+      const xy = toWorld(vp, q);
+      return { spec: { xy }, xy, snapped: false };
+    });
+    pts[0] = snapAt(screenPts[0]);
+    if (closed) pts.pop();
+    else pts[pts.length - 1] = snapAt(endScreen);
+    finishSpline(pts, closed);
+  };
 
   const commit = (next: SketchData, msgOnFail = true) => {
     const r = settle(gcs, next);
@@ -369,6 +404,16 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
         if (tooClose(pts[0], pts[1])) return setPending([pts[0]]);
         commit(addPolygon(data, pts[0].spec, pts[1].xy, sides));
         return setPending([]);
+      }
+      case "spline": {
+        const all = [...pending, snap];
+        if (pending.length === 0) return setPending(all);
+        if (tooClose(pending.at(-1)!, snap)) return; // 同じ所をもう一度タップしても、点はふやさない
+        // 始めの点をタップしたら、閉じた曲線にする(始めの点は まだ絵にないので、画面の近さで見る)
+        if (pending.length >= 2 && dist(pending[0].xy, snap.xy) * vp.scale < HIT_PX) return finishSpline(pending, true);
+        // ほかの線のはし など、かいてある点で終わったら、そこで かき終える(線と同じ)
+        if (snap.snapped) return finishSpline(all);
+        return setPending(all);
       }
       case "arc": {
         if (pts.length < 3) return setPending(pts);
@@ -479,6 +524,11 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
       editDimension(own);
       return;
     }
+    if (hit.kind === "curve" && e?.type === "spline") {
+      setDimPick([]);
+      setGuide("曲線そのものには寸法を入れられません。曲線の点を2つタップすると、点どうしの距離を入れられます");
+      return;
+    }
     if (hit.kind === "curve" && (e?.type === "circle" || e?.type === "arc")) {
       askDimension({ type: "diameter", circle: hit.id }, e.r * 2, "直径を入れる");
       return;
@@ -527,11 +577,13 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
       pressRef.current = null;
       const [p1, p2] = [...pointers.current.values()];
       gesture.current = { dist: dist(p1, p2), mid: mid(p1, p2), vp };
+      setStroke(null); // 2本指で動かすときは、なぞった線を すてる
       return;
     }
     if (pointers.current.size > 2) return;
     pressRef.current = { pointerId: e.pointerId, start: p, last: p, moved: false, hit: hitTest(p), before: data, vpStart: vp };
     if (tool !== "select" && tool !== "dimension") setCursor(snapAt(p, pending.at(-1)));
+    if (tool === "spline" && pending.length === 0) setStroke([p]);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -556,6 +608,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     if (!press || press.pointerId !== e.pointerId) return;
     if (!press.moved && dist(p, press.start) > MOVE_PX) press.moved = true;
     if (!press.moved) return;
+    if (tool === "spline" && stroke) setStroke((st) => (st ? [...st, p] : st));
     if (tool === "select" || tool === "dimension") {
       const hit = press.hit;
       if (tool === "select" && hit?.kind === "point" && hit.id !== ORIGIN_ID) {
@@ -571,11 +624,13 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
           const next = drag(gcs, { ...sketch, entities: press.before.entities }, { points: [{ id: t.p, x: from[0] + d[0], y: from[1] + d[1] }] });
           if (next) onPreview(next);
         }
-      } else if (tool === "select" && hit?.kind === "curve" && ents.get(hit.id)?.type === "line") {
-        const line = ents.get(hit.id) as LineEntity;
+      } else if (tool === "select" && hit?.kind === "curve" && (ents.get(hit.id)?.type === "line" || ents.get(hit.id)?.type === "spline")) {
+        // 線・曲線をつかんで動かす = 線の点をぜんぶ同じだけ動かす
+        const ent = ents.get(hit.id)!;
+        const ids = ent.type === "spline" ? ent.points : [(ent as LineEntity).p1, (ent as LineEntity).p2];
         const d = sub(toWorld(vp, p), toWorld(vp, press.start));
         const before = positions(press.before.entities);
-        const pts = [line.p1, line.p2]
+        const pts = ids
           .filter((id) => id !== ORIGIN_ID)
           .map((id) => ({ id, x: before.get(id)![0] + d[0], y: before.get(id)![1] + d[1] }));
         const next = drag(gcs, { ...sketch, entities: press.before.entities }, { points: pts });
@@ -635,6 +690,13 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     const dbl = !press.moved && doubleTap.tap(p);
     if (press.moved) doubleTap.reset();
     if (tool === "line" && dbl) return setPending([]);
+    if (tool === "spline") {
+      setStroke(null);
+      // ダブルタップ: 1回目で置いた点を最後の点にして、曲線をかき終える
+      if (dbl) return finishSpline();
+      if (press.moved && pending.length === 0 && stroke) return finishStroke(stroke, p);
+      return placePoint(snapAt(p, pending.at(-1)), null);
+    }
     // 描く道具: 押した点と離した点が離れていればドラッグで描いたとみなす
     const end = snapAt(p, pending.at(-1));
     const startSnap = press.moved ? snapAt(press.start) : null;
@@ -652,7 +714,8 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
   const selLines = selEnts.filter((e) => e.type === "line");
   const selPoints = selEnts.filter((e) => e.type === "point");
   const selRound = selEnts.filter((e) => e.type === "circle" || e.type === "arc");
-  const selCurves = selEnts.filter(isCurve);
+  /** 補助線にできるもの(線・円・円弧・曲線) */
+  const selOutlines = selEnts.filter(isOutline);
   const selText = selEnts.length === 1 && selEnts[0].type === "text" ? selEnts[0] : null;
   const selConstraints = selection.filter((id) => sketch.constraints.some((c) => c.id === id));
 
@@ -686,7 +749,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     {
       key: "coincident",
       label: term("coincident", pro),
-      enabled: selEnts.length === 2 && selPoints.length >= 1 && selEnts.every((e) => e.type !== "text"),
+      enabled: selEnts.length === 2 && selPoints.length >= 1 && selEnts.every((e) => e.type !== "text" && e.type !== "spline"),
       run: () => {
         const [a, b] = selEnts;
         const [pt, other] = a.type === "point" ? [a, b] : [b, a];
@@ -753,6 +816,8 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     return defined ? "var(--sk-defined)" : "var(--sk-free)";
   };
   const S = (p: Vec2) => toScreen(vp, p);
+  /** 曲線の SVG の path */
+  const splinePath = (e: Extract<SketchEntity, { type: "spline" }>) => splineSvgPath(e.points.map((id) => pos.get(id) ?? [0, 0]), !!e.closed, S);
   const labels: Label[] = [];
   // 下の描画で寸法・拘束のラベルの位置が入る(タップ判定に使う)
   labelsRef.current = labels;
@@ -858,6 +923,12 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
     const a = pending[0].xy;
     const b = cursor.xy;
     switch (tool) {
+      case "spline": {
+        // 始めの点の近くなら、閉じた形で見せる
+        const closing = pending.length >= 2 && dist(a, b) * vp.scale < HIT_PX;
+        const pts = closing ? pending.map((q) => q.xy) : [...pending.map((q) => q.xy), b];
+        return <path d={splineSvgPath(pts, closing, S)} className="sk-preview" />;
+      }
       case "line":
         return <line x1={S(pending.at(-1)!.xy)[0]} y1={S(pending.at(-1)!.xy)[1]} x2={S(b)[0]} y2={S(b)[1]} className="sk-preview" />;
       case "rect": {
@@ -931,6 +1002,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
       return <circle key={key} cx={c[0]} cy={c[1]} r={e.r * vp.scale} className={className} />;
     }
     if (e.type === "arc") return <path key={key} d={arcPath(vp, pos.get(e.c)!, e.r, e.a0, e.a1)} className={className} />;
+    if (e.type === "spline") return <path key={key} d={splinePath(e)} className={className} />;
     return null;
   };
 
@@ -1099,6 +1171,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
               return <circle key={e.id} data-id={e.id} cx={c[0]} cy={c[1]} r={e.r * vp.scale} className={cls} stroke={stroke} />;
             }
             if (e.type === "arc") return <path key={e.id} data-id={e.id} d={arcPath(vp, pos.get(e.c)!, e.r, e.a0, e.a1)} className={cls} stroke={stroke} />;
+            if (e.type === "spline") return <path key={e.id} data-id={e.id} data-type="spline" d={splinePath(e)} className={cls} stroke={stroke} />;
             if (e.type === "text" && pos.has(e.p)) {
               // 3D と同じフォントで、左下(ベースライン)を位置の点にそろえて表示する
               const at = S(pos.get(e.p)!);
@@ -1155,6 +1228,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
           {showIssues && <IssueMarks issues={issues} S={S} />}
 
           {preview}
+          {stroke && stroke.length > 1 && <polyline points={stroke.map((q) => q.join(",")).join(" ")} className="sk-preview" data-testid="sketch-stroke" />}
           {pending.map((p, i) => (
             <circle key={i} cx={S(p.xy)[0]} cy={S(p.xy)[1]} r={6} className="sk-pending" />
           ))}
@@ -1181,8 +1255,8 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
             </button>
           )}
           {pending.length > 0 && (
-            <button type="button" onClick={() => setPending([])} data-testid="sketch-pending-stop">
-              {tool === "line" ? "線をここで終わる" : "やりなおす"}
+            <button type="button" onClick={() => (tool === "spline" ? finishSpline() : setPending([]))} data-testid="sketch-pending-stop">
+              {tool === "line" ? "線をここで終わる" : tool === "spline" ? (pending.length >= 2 ? "曲線をここで終わる" : "やりなおす") : "やりなおす"}
             </button>
           )}
         </div>
@@ -1253,7 +1327,7 @@ export function SketchEditor({ sketch, gcs, pro, references, onEdit, onPreview, 
               文字をなおす
             </button>
           )}
-          <button type="button" disabled={selCurves.length === 0} onClick={() => onEdit(toggleConstruction(data, selection), data)}>
+          <button type="button" disabled={selOutlines.length === 0} onClick={() => onEdit(toggleConstruction(data, selection), data)}>
             {term("construction", pro)}
           </button>
           <button type="button" className="danger" disabled={selection.length === 0} onClick={deleteSelection} data-testid="sk-delete">

@@ -9,17 +9,22 @@
 // タップした所を かこむ いちばん小さい形を一周できる(地図の「面」をさがす よくあるやり方)。
 
 import { signedArea, pointInPolygon } from "../sketch/profiles";
-import { arcPoints, isCurve, segSeg } from "./geometry";
+import { arcPoints, isCurve, segSeg, splineShapePoints } from "./geometry";
 import type { DraftShape, Vec2 } from "./types";
 
 /** 点を同じとみなす細かさ(実物の mm) */
 const EPS = 1e-6;
 const key = (p: Vec2) => `${Math.round(p[0] / 1e-4)},${Math.round(p[1] / 1e-4)}`;
 
-/** 図形を線分に分ける(円・円弧は 72 分割) */
+/** 図形を線分に分ける(円・円弧は 72 分割、曲線は 点の間を 24 分割) */
 function toSegments(shapes: DraftShape[]): [Vec2, Vec2][] {
   const out: [Vec2, Vec2][] = [];
   for (const s of shapes) {
+    if (s.type === "spline") {
+      const pts = splineShapePoints(s);
+      for (let i = 0; i + 1 < pts.length; i++) out.push([pts[i], pts[i + 1]]);
+      continue;
+    }
     if (!isCurve(s)) continue;
     if (s.type === "line") out.push([s.a, s.b]);
     else {

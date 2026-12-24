@@ -9,7 +9,7 @@ import type { LineKind } from "../../draft/types";
 import type { IconName } from "../Icon";
 
 /** かく道具(2D-1) */
-export type DrawTool = "select" | "line" | "rect" | "circle" | "arc" | "polygon" | "text" | "erase";
+export type DrawTool = "select" | "line" | "rect" | "circle" | "arc" | "spline" | "polygon" | "text" | "erase";
 /** なおす道具(2D-2)。Jw_cad の 複線・伸縮・コーナー・面取り・部分消し・中心線・分割 にあたる */
 export type ModifyTool = "offset" | "trim" | "corner" | "round" | "cut" | "midline" | "divide";
 /** しあげる道具(2D-3)。Jw_cad の 寸法・ハッチ・測定 にあたる */
@@ -29,6 +29,7 @@ export const DRAW_TOOLS: ToolInfo<DrawTool>[] = [
   { tool: "rect", label: "長方形", icon: "rect", hint: "角をタップしてから、反対の角をタップします" },
   { tool: "circle", label: "円", icon: "circle", hint: "中心をタップしてから、大きさを決める点をタップします" },
   { tool: "arc", label: "円弧", icon: "arc", hint: "中心 → 始まり → 終わりの順にタップします(左回りにかけます)" },
+  { tool: "spline", label: "曲線", icon: "spline", hint: "通したい点を順にタップすると、なめらかな線でつなぎます。指でなぞってもかけます。始めの点をタップすると閉じた形、ダブルタップか「ここで終わる」で終わります" },
   { tool: "polygon", label: "多角形", icon: "polygon", hint: "中心をタップしてから、角の1つをタップします" },
   { tool: "text", label: "文字", icon: "text", hint: "文字を置きたいところ(文字の左下)をタップします" },
   { tool: "erase", label: "けす", icon: "erase", hint: "けしたい線・円・文字をタップします。まちがえたら「もどす」" },
@@ -70,6 +71,7 @@ export function drawStepHint(tool: DraftTool, placed: number): string | null {
   if (tool === "line") return `次の点をタップ。最後の点はダブルタップで終わる${slide}`;
   if (tool === "rect") return `反対の角をタップ${slide}`;
   if (tool === "circle" || tool === "polygon") return `大きさを決める点をタップ${slide}`;
+  if (tool === "spline") return placed === 1 ? "次に通る点をタップ" : "次の点をタップ。始めの点をタップで閉じる、ダブルタップで終わる";
   if (tool === "arc") return placed === 1 ? "円弧の始まりの点をタップ" : "円弧の終わりの点をタップ";
   return null;
 }

@@ -10,9 +10,10 @@
 // - 2本指で 動かす・広げる/ちぢめる。マウスはホイールで拡大、ホイールを押したままドラッグか、「えらぶ」で何もない所をドラッグすると動く
 // - 点は、近くの はし・まんなか・中心・交点・目もり に吸いつく(Jw_cad の読取点のかわり)
 // - 2026-12-22: 用紙が斜眼紙のときは、ななめの目の交点に吸いつき、線は 30°・90°・150° にそろう
+// - 2026-12-24: 「曲線」。点をタップしてつなぐか、指でなぞると、なめらかな線になる(src/math/spline.ts)
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addShapes, deleteShapes, makeArc, makeCircle, makeLine, makePolygon, makeRect, makeText, pointAtLength, rectCorner, setKind, updateText } from "../../draft/edit";
+import { addShapes, deleteShapes, makeArc, makeCircle, makeLine, makePolygon, makeRect, makeSpline, makeText, pointAtLength, rectCorner, setKind, updateText } from "../../draft/edit";
 import { KIND_LABEL } from "../../draft/exportDraft";
 import { allIntersections, arcPoints, dist, findSnap, keyPoints, shapesBounds, SNAP_LABEL, straighten, distToShape, isCurve, type Snap } from "../../draft/geometry";
 import { FRAME_MARGIN, LINE_KINDS, paperInWorld, scaleFactor, type DraftDoc, type DraftShape, type DraftText, type LineKind, type Vec2 } from "../../draft/types";
@@ -31,6 +32,7 @@ import { useModify } from "./useModify";
 import { annotationParts, type AnnoParts } from "../../draft/annotate";
 import { distToSegment } from "../../math/vec";
 import { pointInPolygon } from "../../sketch/profiles";
+import { simplifyStroke, splineSvgPath } from "../../math/spline";
 
 export type { DraftTool };
 
@@ -42,6 +44,8 @@ const SNAP_PX = 22;
 const MIN_DIM_PX = 12;
 /** 線に吸いつく・線をタップしたとみなす距離(px) */
 const LINE_PX = 12;
+/** 指でなぞった曲線を へらすとき、けずる ゆれの大きさ(px) */
+const STROKE_TOL_PX = 4;
 
 /** 数で入れる画面のようす */
 type NumberAsk =
@@ -139,6 +143,9 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   const iso = doc.sheet === "iso";
   const snapAt = (screen: Vec2, from?: Vec2): Snap => {
     const w = toWorld(vp, screen);
+    // 曲線をかいている とちゅうは、始めの点に吸いつく(タップすると閉じた形になる。まだ線がないので、ほかの吸いつきでは合わない)
+    const start = chainStart.current;
+    if (tool === "spline" && start && pending.length >= 2 && dist(toScreen(vp, start), screen) < SNAP_PX) return { at: start, kind: "end" };
     // 斜眼紙のときは、四角い目もりのかわりに ななめの目の交点に吸いつく(はし・交点・線の上 が先)
     let s = findSnap(w, { points: snapPoints, shapes: doc.shapes, pointRadius: SNAP_PX / vp.scale, lineRadius: LINE_PX / vp.scale, grid: iso ? 0 : grid });
     if (iso && s.kind === "free") s = { at: nearestIsoPoint(w, grid), kind: "grid" };
@@ -190,6 +197,8 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
 
   // ---- 点を置く ----
   const finishChain = () => {
+    // 曲線は、終わるときに まとめて1本にする(とちゅうでは まだ形にしていない)
+    if (tool === "spline") commitDraft(addShapes(doc, [makeSpline(pending, false, lineKind)]));
     setPending([]);
     chainStart.current = null;
   };
@@ -205,6 +214,21 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
       // 始めの点にもどったら、形が閉じたので終わる
       if (chainStart.current && pending.length > 0 && dist(p, chainStart.current) < 1e-6) return finishChain();
       return setPending([p]);
+    }
+    if (tool === "spline") {
+      if (!last) {
+        chainStart.current = p;
+        return setPending([p]);
+      }
+      if (dist(p, last) < 1e-6) return; // 同じ所をもう一度タップしても、点はふやさない
+      // 始めの点にもどったら、閉じた曲線にして終わる
+      if (chainStart.current && pending.length >= 2 && dist(p, chainStart.current) < 1e-6) {
+        commitDraft(addShapes(doc, [makeSpline(pending, true, lineKind)]));
+        setPending([]);
+        chainStart.current = null;
+        return;
+      }
+      return setPending([...pending, p]);
     }
     if (tool === "rect") {
       if (!last) return setPending([p]);
@@ -245,6 +269,8 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
   const pointers = useRef(new Map<number, Vec2>());
   const gesture = useRef<{ dist: number; mid: Vec2; vp: Viewport } | null>(null);
   const press = useRef<{ id: number; start: Vec2; moved: boolean; vpStart: Viewport; startSnap: Snap | null } | null>(null);
+  /** 曲線の道具で、指でなぞっている線(画面の座標)。なぞり終わったら 点をへらして曲線にする */
+  const [stroke, setStroke] = useState<Vec2[] | null>(null);
   const local = (e: React.PointerEvent | React.WheelEvent): Vec2 => {
     const r = (e.currentTarget as Element).getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
@@ -299,12 +325,14 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
       press.current = null;
       const [a, b] = [...pointers.current.values()];
       gesture.current = { dist: dist(a, b), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], vp };
+      setStroke(null); // 2本指で動かすときは、なぞった線を すてる
       return;
     }
     if (pointers.current.size > 2) return;
     const s = drawing ? snapAt(p, pending.at(-1)) : wantsPoint ? snapAt(p) : null;
     press.current = { id: e.pointerId, start: p, moved: false, vpStart: vp, startSnap: s };
     if (s) setCursor(s);
+    if (tool === "spline" && pending.length === 0) setStroke([p]);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -329,6 +357,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
     } else if (wantsPoint && (pr || e.pointerType === "mouse")) setCursor(snapAt(p));
     if (!pr || pr.id !== e.pointerId) return;
     if (!pr.moved && dist(p, pr.start) > MOVE_PX) pr.moved = true;
+    if (stroke && pr.moved) setStroke((st) => (st ? [...st, p] : st));
     if (pr.moved && boxMode && tool === "select") {
       setBox({ a: toWorld(vp, pr.start), b: toWorld(vp, p) });
     } else if (pr.moved && !drawing) {
@@ -365,7 +394,12 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
     // 線の道具: ダブルクリック(ダブルタップ)したら、1回目で置いた点を最後の点にして、線をかき終える
     const dbl = !pr.moved && doubleTap.tap(p);
     if (pr.moved) doubleTap.reset();
-    if (tool === "line" && dbl) return finishChain();
+    if ((tool === "line" || tool === "spline") && dbl) return finishChain();
+    // 曲線の道具で なぞったとき: なぞった線を 少ない点にして、曲線にする
+    if (tool === "spline" && stroke) {
+      setStroke(null);
+      if (pr.moved && pending.length === 0) return finishStroke(stroke, pr.startSnap, p);
+    }
     // 指を置いたまま動かしたとき: 置いた所が1つ目の点、はなした所が次の点
     if (pr.moved && pending.length === 0 && pr.startSnap && tool !== "text" && tool !== "arc") {
       const second = snapAt(p, pr.startSnap.at).at;
@@ -374,6 +408,20 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
       return placeTwo(pr.startSnap.at, second);
     }
     place(snapAt(p, pending.at(-1)).at);
+  };
+
+  /**
+   * 指でなぞった線を曲線にする。はしは 吸いつき先(はし・交点など)に合わせる。
+   * 終わりが始まりの近くなら、閉じた曲線にする。
+   */
+  const finishStroke = (screenPts: Vec2[], startSnap: Snap | null, endScreen: Vec2) => {
+    const pts = simplifyStroke([...screenPts, endScreen], STROKE_TOL_PX).map((q) => toWorld(vp, q));
+    if (pts.length < 2) return;
+    const closed = pts.length >= 3 && dist(screenPts[0], endScreen) < SNAP_PX;
+    if (startSnap) pts[0] = startSnap.at;
+    if (closed) pts.pop();
+    else pts[pts.length - 1] = snapAt(endScreen).at;
+    commitDraft(addShapes(doc, [makeSpline(pts, closed, lineKind)]));
   };
 
   /** 四角の中に すっぽり入っている図形を えらぶ */
@@ -524,6 +572,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
       return <circle key={key ?? s.id} cx={c[0]} cy={c[1]} r={s.r * vp.scale} {...common} />;
     }
     if (s.type === "arc") return <polyline key={key ?? s.id} points={arcPoints(s.c, s.r, s.a0, s.a1).map((p) => S(p).join(",")).join(" ")} {...common} />;
+    if (s.type === "spline") return <path key={key ?? s.id} d={splineSvgPath(s.points, s.closed, S)} {...common} />;
     return null;
   };
 
@@ -538,6 +587,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
     if (tool === "polygon") return makePolygon(last, c, sides, lineKind);
     if (tool === "arc" && pending.length === 2) return [makeArc(pending[0], pending[1], c, lineKind)].filter(Boolean) as DraftShape[];
     if (tool === "arc") return [makeCircle(pending[0], dist(pending[0], c), "thin")].filter(Boolean) as DraftShape[];
+    if (tool === "spline") {
+      // 始めの点に吸いついていたら、閉じた形で見せる
+      const closing = pending.length >= 2 && chainStart.current && dist(c, chainStart.current) < 1e-6;
+      return [makeSpline(closing ? pending : [...pending, c], !!closing, lineKind)].filter(Boolean) as DraftShape[];
+    }
     return [];
   }, [cursor, pending, tool, lineKind, sides]);
   const finishPreview = finishing ? finish.preview(cursor?.at ?? null) : [];
@@ -657,6 +711,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
             return <rect x={Math.min(p[0], q[0])} y={Math.min(p[1], q[1])} width={Math.abs(p[0] - q[0])} height={Math.abs(p[1] - q[1])} className="dr-box" />;
           })()}
           {preview.map((s, i) => renderShape(s, "preview", `pv${i}`))}
+          {stroke && stroke.length > 1 && <polyline points={stroke.map((q) => q.join(",")).join(" ")} className="dr-shape preview" strokeWidth={SCREEN_STYLE[lineKind].width} data-testid="draft-stroke" />}
           {finishPreview.map((s, i) => renderShape(s, "preview", `fp${i}`))}
           {finish.points.map((p, i) => {
             const sp = S(p);
@@ -715,7 +770,7 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
               <Icon name="dimension" /> 数で入れる
             </button>
           )}
-          {tool === "line" && pending.length > 0 && (
+          {(tool === "line" || (tool === "spline" && pending.length >= 2)) && pending.length > 0 && (
             <button type="button" onClick={finishChain} data-testid="draft-line-end">
               ここで終わる
             </button>

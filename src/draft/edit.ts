@@ -6,7 +6,8 @@
 
 import { newId } from "../doc/ids";
 import { dist, sub } from "./geometry";
-import type { DraftArc, DraftCircle, DraftDoc, DraftLine, DraftShape, DraftText, LineKind, Vec2 } from "./types";
+import { dedupePoints, enoughPoints } from "../math/spline";
+import type { DraftArc, DraftCircle, DraftDoc, DraftLine, DraftShape, DraftSpline, DraftText, LineKind, Vec2 } from "./types";
 
 /** これより短い線・小さい円は作らない(タップがぶれて点のような線ができるのをふせぐ。実物の mm) */
 export const MIN_SIZE = 1e-3;
@@ -34,6 +35,15 @@ export function makeArc(c: Vec2, start: Vec2, end: Vec2, kind: LineKind): DraftA
   if (r < MIN_SIZE || dist(c, end) < MIN_SIZE) return null;
   const ang = (p: Vec2) => Math.atan2(p[1] - c[1], p[0] - c[0]);
   return { id: newId("da"), type: "arc", kind, c, r, a0: ang(start), a1: ang(end) };
+}
+
+/**
+ * 曲線: points を順に通る なめらかな線(2026-12-24)。closed なら閉じた形にする。
+ * 点が足りないとき(閉じるなら3つ、閉じないなら2つ)は作らない。
+ */
+export function makeSpline(points: Vec2[], closed: boolean, kind: LineKind): DraftSpline | null {
+  if (!enoughPoints(points, closed)) return null;
+  return { id: newId("ds"), type: "spline", kind, points: dedupePoints(points, closed), closed };
 }
 
 /** 正多角形(中心と、かどの1つから)。辺の数だけ線にする */

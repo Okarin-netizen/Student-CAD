@@ -47,6 +47,7 @@ export type IconName =
   | "rect"
   | "circle"
   | "arc"
+  | "spline"
   | "polygon"
   | "text"
   | "dimension"
@@ -126,6 +127,8 @@ const PATHS: Record<IconName, string> = {
   rect: "M4 6h16v12H4z",
   circle: "M12 20a8 8 0 110-16 8 8 0 010 16",
   arc: "M4 18a8 8 0 0116 0",
+  // 曲線(2026-12-24): S の字のように まがる線
+  spline: "M3 18c3-9 6-12 9-6s6 3 9-6",
   polygon: "M12 3l8 5v8l-8 5-8-5V8z",
   text: "M5 6V4h14v2 M12 4v16 M9 20h6",
   dimension: "M3 12h18 M6 9l-3 3 3 3 M18 9l3 3-3 3 M3 6v12 M21 6v12",

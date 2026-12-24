@@ -8,7 +8,8 @@
 // はし・まんなか・円の中心・交点・目もり にぴたりと合わせる。どれに合ったかを印と言葉で見せる。
 
 import { distToSegment, gridPointOnSegment } from "../math/vec";
-import type { DraftArc, DraftCurve, DraftShape, Vec2 } from "./types";
+import { nearestOnPolyline, splinePolyline } from "../math/spline";
+import type { DraftArc, DraftCurve, DraftShape, DraftSpline, Vec2 } from "./types";
 
 const TAU = Math.PI * 2;
 
@@ -40,6 +41,12 @@ export function arcMid(arc: DraftArc): Vec2 {
   return pointAt(arc.c, arc.r, arc.a0 + span / 2);
 }
 
+/** 曲線を短い線の点列にする(当たり判定・交点・吸いつき・面積に使う。2026-12-24) */
+export const splineShapePoints = (s: Pick<DraftSpline, "points" | "closed">, steps = 24): Vec2[] => splinePolyline(s.points, s.closed, steps);
+
+/** 吸いつき・交点の相手になる線か(線・円・円弧・曲線) */
+export const isStroke = (s: DraftShape): s is DraftCurve | DraftSpline => isCurve(s) || s.type === "spline";
+
 /** 点 p から図形までの距離(文字は、文字の左下の点からの距離) */
 export function distToShape(p: Vec2, s: DraftShape): number {
   switch (s.type) {
@@ -53,6 +60,8 @@ export function distToShape(p: Vec2, s: DraftShape): number {
       const [e0, e1] = arcEnds(s);
       return Math.min(dist(p, e0), dist(p, e1));
     }
+    case "spline":
+      return nearestOnPolyline(p, splineShapePoints(s)).d;
     case "dim":
     case "dia":
     case "hatch":
@@ -118,17 +127,46 @@ export function intersections(s1: DraftCurve, s2: DraftCurve): Vec2[] {
   return keepOnArc(s2, keepOnArc(s1, circleCircle(s1.c, s1.r, s2.c, s2.r)));
 }
 
-export const isCurve = (s: DraftShape): s is DraftCurve => s.type === "line" || s.type === "circle" || s.type === "arc";
+export function isCurve(s: DraftShape): s is DraftCurve {
+  return s.type === "line" || s.type === "circle" || s.type === "arc";
+}
+
+/**
+ * 曲線と、ほかの線(曲線どうしも)の交点。2026-12-24 追加。
+ * 曲線は短い線の集まりにして調べる(交点は 0.01mm くらいの細かさで合う)。
+ */
+export function strokeIntersections(s1: DraftCurve | DraftSpline, s2: DraftCurve | DraftSpline): Vec2[] {
+  if (s1.type !== "spline" && s2.type !== "spline") return intersections(s1, s2);
+  if (s1.type !== "spline") return strokeIntersections(s2, s1);
+  const poly = splineShapePoints(s1);
+  const out: Vec2[] = [];
+  const other = s2.type === "spline" ? splineShapePoints(s2) : [];
+  for (let i = 0; i + 1 < poly.length; i++) {
+    const [a, b] = [poly[i], poly[i + 1]];
+    if (s2.type === "spline") {
+      for (let j = 0; j + 1 < other.length; j++) {
+        const p = segSeg(a, b, other[j], other[j + 1]);
+        if (p) out.push(p);
+      }
+    } else if (s2.type === "line") {
+      const p = segSeg(a, b, s2.a, s2.b);
+      if (p) out.push(p);
+    } else out.push(...keepOnArc(s2, lineCircle(a, b, s2.c, s2.r)));
+  }
+  // 線のつなぎ目で同じ交点が2回出るので、1つにする
+  return out.filter((p, i) => out.findIndex((q) => dist(p, q) < 1e-6) === i);
+}
 
 // ---- 吸いつき ----
 
 /** 吸いついた点の種類(画面に出す言葉は SNAP_LABEL) */
-export type SnapKind = "end" | "mid" | "center" | "cross" | "on" | "grid" | "free";
+export type SnapKind = "end" | "mid" | "center" | "pass" | "cross" | "on" | "grid" | "free";
 
 export const SNAP_LABEL: Record<SnapKind, string> = {
   end: "はし",
   mid: "まんなか",
   center: "中心",
+  pass: "曲線の点",
   cross: "交点",
   on: "線の上",
   grid: "目もり",
@@ -153,6 +191,9 @@ export function keyPoints(shapes: DraftShape[]): Snap[] {
     } else if (s.type === "arc") {
       const [e0, e1] = arcEnds(s);
       out.push({ at: s.c, kind: "center" }, { at: e0, kind: "end" }, { at: e1, kind: "end" }, { at: arcMid(s), kind: "mid" });
+    } else if (s.type === "spline") {
+      // 曲線: 閉じていなければ 両はしが「はし」、とちゅうの点は「曲線の点」
+      s.points.forEach((p, i) => out.push({ at: p, kind: !s.closed && (i === 0 || i === s.points.length - 1) ? "end" : "pass" }));
     } else if (s.type === "text") {
       out.push({ at: s.at, kind: "end" });
     }
@@ -163,11 +204,11 @@ export function keyPoints(shapes: DraftShape[]): Snap[] {
 
 /** すべての交点。図形が多いと重くなるので、見えている範囲の図形だけを渡す */
 export function allIntersections(shapes: DraftShape[]): Snap[] {
-  const curves = shapes.filter(isCurve);
+  const curves = shapes.filter(isStroke);
   const out: Snap[] = [];
   for (let i = 0; i < curves.length; i++) {
     for (let j = i + 1; j < curves.length; j++) {
-      for (const p of intersections(curves[i], curves[j])) out.push({ at: p, kind: "cross" });
+      for (const p of strokeIntersections(curves[i], curves[j])) out.push({ at: p, kind: "cross" });
     }
   }
   return out;
@@ -194,8 +235,10 @@ export function nearestOn(p: Vec2, s: DraftCurve): Vec2 {
  * 「線の上」に吸いつくとき、はんぱな数ではなく きりのいい座標に置く(線からは はずれない)。
  * そういう点が 1目もりより近くにないときは、図形の上でいちばん近い点を使う。
  */
-export function niceOn(p: Vec2, s: DraftCurve, grid: number): Vec2 {
+export function niceOn(p: Vec2, s: DraftCurve | DraftSpline, grid: number): Vec2 {
   if (s.type === "line") return gridPointOnSegment(p, s.a, s.b, grid);
+  // 曲線の上は、きりのいい座標をさがさず、いちばん近い点にする
+  if (s.type === "spline") return nearestOnPolyline(p, splineShapePoints(s)).at;
   const near = nearestOn(p, s);
   if (!(grid > 0)) return near;
   let best: Vec2 | null = null;
@@ -248,10 +291,10 @@ export function findSnap(p: Vec2, o: SnapOptions): Snap {
     }
   }
   if (best) return best;
-  let onBest: DraftCurve | null = null;
+  let onBest: DraftCurve | DraftSpline | null = null;
   let onD = o.lineRadius;
   for (const s of o.shapes) {
-    if (!isCurve(s)) continue;
+    if (!isStroke(s)) continue;
     const d = distToShape(p, s);
     if (d < onD) {
       onD = d;
@@ -296,6 +339,7 @@ export function shapesBounds(shapes: DraftShape[]): { min: Vec2; max: Vec2 } | n
     else if (s.type === "dim") [s.a, s.b, s.at].forEach(put);
     else if (s.type === "dia") [s.at, [s.c[0] - s.r, s.c[1] - s.r] as Vec2, [s.c[0] + s.r, s.c[1] + s.r] as Vec2].forEach(put);
     else if (s.type === "hatch") s.loop.forEach(put);
+    else if (s.type === "spline") splineShapePoints(s).forEach(put);
     else {
       put([s.c[0] - s.r, s.c[1] - s.r]);
       put([s.c[0] + s.r, s.c[1] + s.r]);

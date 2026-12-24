@@ -8,7 +8,8 @@
 import { dxfText } from "../drawing/sheet";
 import { escapeXml } from "../util/xml";
 import { annotationParts, type AnnoParts } from "./annotate";
-import { arcPoints, normAngle } from "./geometry";
+import { arcPoints, normAngle, splineShapePoints } from "./geometry";
+import { splineSvgPath } from "../math/spline";
 import { FRAME_MARGIN, paperSize, scaleFactor, scaleLabel, type DraftDoc, type LineKind, type Vec2 } from "./types";
 
 /** 線の太さ(用紙の mm)と点線のかたち。JIS の 太線 0.5・細線 0.25 にそろえる */
@@ -104,6 +105,7 @@ export function draftToSVG(d: DraftDoc, info: TitleInfo = {}): string {
     if (s.type === "line") out.push(`<polyline ${attr} points="${P(s.a)} ${P(s.b)}"/>`);
     else if (s.type === "circle") out.push(`<circle ${attr} cx="${n2(s.c[0] * f)}" cy="${n2(H - s.c[1] * f)}" r="${n2(s.r * f)}"/>`);
     else if (s.type === "arc") out.push(`<polyline ${attr} points="${arcPoints(s.c, s.r, s.a0, s.a1, 96).map(P).join(" ")}"/>`);
+    else if (s.type === "spline") out.push(`<path ${attr} d="${splineSvgPath(s.points, s.closed, (p) => [p[0] * f, H - p[1] * f])}"/>`);
   }
   // 寸法・斜線は細い線
   for (const a of annos) for (const l of a.lines) out.push(`<polyline stroke-width="0.25" points="${l.map(P).join(" ")}"/>`);
@@ -210,6 +212,10 @@ export function draftToDXF(d: DraftDoc, withFrame = true, info: TitleInfo = {}):
       g(0, "ARC"); g(8, DXF_LAYER[s.kind].name);
       g(10, n4(s.c[0])); g(20, n4(s.c[1])); g(30, 0); g(40, n4(s.r));
       g(50, deg(s.a0)); g(51, deg(s.a1));
+    } else if (s.type === "spline") {
+      // 曲線は、短い線の集まりにして書き出す(どの CAD でも同じ形で開けるように)
+      const pts = splineShapePoints(s, 24);
+      for (let i = 0; i + 1 < pts.length; i++) line(s.kind, pts[i], pts[i + 1]);
     } else if (s.type === "text") {
       // 文字の高さは用紙の mm で持っているので、実物の mm にもどす
       text("text", s.at, s.size / f, s.text, 0);
