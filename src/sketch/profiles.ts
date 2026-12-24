@@ -3,12 +3,18 @@
 
 import { ORIGIN_ID, type Id, type SketchFeature, type Vec2 } from "../doc/types";
 import { pointGroups } from "./sketchCheck";
+import { bezierPoint, reverseBezier, splineBeziers, type Bezier } from "../math/spline";
 
 /** 閉じた輪郭を作る1本の辺 */
 export type LoopSegment =
   | { kind: "line"; from: Vec2; to: Vec2 }
   /** mid は弧の上の中間点(向きに関係なく同じ) */
-  | { kind: "arc"; from: Vec2; to: Vec2; mid: Vec2 };
+  | { kind: "arc"; from: Vec2; to: Vec2; mid: Vec2 }
+  /** 曲線の1区間(3次ベジェ。2026-12-24)。c1・c2 は ひかえの点 */
+  | { kind: "bezier"; from: Vec2; to: Vec2; c1: Vec2; c2: Vec2 };
+
+/** ベジェ曲線を、輪郭の辺にする */
+const bezierSegment = ([from, c1, c2, to]: Bezier): LoopSegment => ({ kind: "bezier", from, to, c1, c2 });
 
 export type Loop =
   | { kind: "circle"; center: Vec2; r: number; polygon: Vec2[]; area: number }
@@ -43,7 +49,8 @@ export function findProfiles(sketch: Pick<SketchFeature, "entities" | "constrain
   const find = pointGroups(sketch.constraints);
 
   const loops: Loop[] = [];
-  type Edge = { a: Id; b: Id; seg: (fromA: boolean) => LoopSegment };
+  /** 辺: 点 a と点 b をむすぶ。seg は a から(fromA)か b からたどったときの辺の並び */
+  type Edge = { a: Id; b: Id; seg: (fromA: boolean) => LoopSegment[] };
   const edges: Edge[] = [];
 
   for (const e of sketch.entities) {
@@ -55,7 +62,7 @@ export function findProfiles(sketch: Pick<SketchFeature, "entities" | "constrain
     } else if (e.type === "line") {
       const p1 = pos.get(e.p1)!;
       const p2 = pos.get(e.p2)!;
-      edges.push({ a: find(e.p1), b: find(e.p2), seg: (fromA) => ({ kind: "line", from: fromA ? p1 : p2, to: fromA ? p2 : p1 }) });
+      edges.push({ a: find(e.p1), b: find(e.p2), seg: (fromA) => [{ kind: "line", from: fromA ? p1 : p2, to: fromA ? p2 : p1 }] });
     } else if (e.type === "arc") {
       const c = pos.get(e.c)!;
       const s = pos.get(e.start)!;
@@ -64,7 +71,25 @@ export function findProfiles(sketch: Pick<SketchFeature, "entities" | "constrain
       while (sweep <= 0) sweep += Math.PI * 2;
       const midA = e.a0 + sweep / 2;
       const mid: Vec2 = [c[0] + e.r * Math.cos(midA), c[1] + e.r * Math.sin(midA)];
-      edges.push({ a: find(e.start), b: find(e.end), seg: (fromA) => ({ kind: "arc", from: fromA ? s : t, to: fromA ? t : s, mid }) });
+      edges.push({ a: find(e.start), b: find(e.end), seg: (fromA) => [{ kind: "arc", from: fromA ? s : t, to: fromA ? t : s, mid }] });
+    } else if (e.type === "spline") {
+      const pts = e.points.map((id): Vec2 => pos.get(id) ?? [0, 0]);
+      const bz = splineBeziers(pts, !!e.closed);
+      if (!bz.length) continue;
+      if (e.closed) {
+        // 閉じた曲線は、それだけで1つの輪(円と同じ)
+        const segments = bz.map(bezierSegment);
+        const polygon = segmentsPolygon(segments);
+        loops.push({ kind: "chain", segments, polygon, area: Math.abs(signedArea(polygon)) });
+      } else {
+        const first = e.points[0];
+        const last = e.points[e.points.length - 1];
+        edges.push({
+          a: find(first),
+          b: find(last),
+          seg: (fromA) => (fromA ? bz.map(bezierSegment) : [...bz].reverse().map((b) => bezierSegment(reverseBezier(b)))),
+        });
+      }
     }
   }
 
@@ -107,7 +132,7 @@ export function findProfiles(sketch: Pick<SketchFeature, "entities" | "constrain
           if (k === undefined) break;
           const ed = edges[k];
           const fromA = ed.a === at;
-          path.push(ed.seg(fromA));
+          path.push(...ed.seg(fromA));
           at = fromA ? ed.b : ed.a;
           prev = k;
           if (at === ends[1]) break;
@@ -125,7 +150,7 @@ export function findProfiles(sketch: Pick<SketchFeature, "entities" | "constrain
       visited.add(cur);
       const ed = edges[cur];
       const fromA = ed.a === at;
-      segments.push(ed.seg(fromA));
+      segments.push(...ed.seg(fromA));
       at = fromA ? ed.b : ed.a;
       const next = (adj.get(at) ?? []).find((n) => n !== cur && !visited.has(n));
       if (next === undefined) break;
@@ -218,6 +243,9 @@ function segmentsPolygon(segments: LoopSegment[]): Vec2[] {
       // 3点を通る円を求めて、弧の上の点を足す
       const arc = arcThrough(s.from, s.mid, s.to);
       if (arc) for (let i = 1; i < 8; i++) pts.push(arc(i / 8));
+    } else if (s.kind === "bezier") {
+      const b: Bezier = [s.from, s.c1, s.c2, s.to];
+      for (let i = 1; i < 8; i++) pts.push(bezierPoint(b, i / 8));
     }
   }
   return pts;

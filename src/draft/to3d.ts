@@ -6,6 +6,7 @@
 // - はし が同じ所にある線は、同じ点でつなぐ(つながっていないと、閉じた形として見つからないため)
 // - 形のまん中を 3D の原点にそろえる
 // - 寸法・斜線・文字・かくれ線・中心線は送らない(形の線ではないため)
+// - 2026-12-24: 曲線も送る(通る点をそのまま 3D の曲線の点にする)
 
 import { newId } from "../doc/ids";
 import type { SketchConstraint, SketchEntity } from "../doc/types";
@@ -18,7 +19,7 @@ export interface SketchShapes {
 }
 
 /** 3D に送れる形の線か(太い線・細い線の 線・円・円弧) */
-export const sendsTo3D = (s: DraftShape) => (s.type === "line" || s.type === "circle" || s.type === "arc") && (s.kind === "thick" || s.kind === "thin");
+export const sendsTo3D = (s: DraftShape) => (s.type === "line" || s.type === "circle" || s.type === "arc" || s.type === "spline") && (s.kind === "thick" || s.kind === "thin");
 
 export function draftToSketch(shapes: DraftShape[]): SketchShapes | null {
   const curves = shapes.filter(sendsTo3D);
@@ -47,6 +48,8 @@ export function draftToSketch(shapes: DraftShape[]): SketchShapes | null {
       // スケッチの円弧は a0 < a1(左回り)。a1 は a0 より大きい数にする
       const span = normAngle(s.a1 - s.a0) || Math.PI * 2;
       entities.push({ id: newId("a"), type: "arc", c: point(s.c), start: point(e0), end: point(e1), r: s.r, a0: s.a0, a1: s.a0 + span });
+    } else if (s.type === "spline") {
+      entities.push({ id: newId("sp"), type: "spline", points: s.points.map(point), closed: s.closed || undefined });
     }
   }
   return { entities, constraints: [] };

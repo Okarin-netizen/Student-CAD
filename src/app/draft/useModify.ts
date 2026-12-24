@@ -192,6 +192,7 @@ export function useModify({ doc, tool, lineKind, hitShape, snapAt, select }: Ctx
     }
 
     if (tool === "cut") {
+      if (hit?.type === "spline") return toast("曲線は とちゅうでは けせません。ぜんぶ けすときは「けす」を使います");
       if (!hit || !isCurve(hit)) return;
       const rest = eraseSegment(hit, tap, doc.shapes);
       if (!rest) return toast("交わる線がないので、とちゅうでは けせません。ぜんぶ けすときは「けす」を使います");

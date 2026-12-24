@@ -49,6 +49,16 @@ export interface DraftArc extends ShapeBase {
   a1: number;
 }
 
+/**
+ * 曲線(2026-12-24 追加)。points を順に通る なめらかな線(src/math/spline.ts)。
+ * closed なら、最後の点から始めの点へも つないで、閉じた形にする。
+ */
+export interface DraftSpline extends ShapeBase {
+  type: "spline";
+  points: Vec2[];
+  closed: boolean;
+}
+
 /** 文字。at は文字の左下。size は用紙の上の高さ(mm)なので、縮尺を変えても読める大きさのまま */
 export interface DraftText extends ShapeBase {
   type: "text";
@@ -88,7 +98,7 @@ export interface DraftHatch extends ShapeBase {
   pitch: number;
 }
 
-export type DraftShape = DraftLine | DraftCircle | DraftArc | DraftText | DraftDim | DraftDiaDim | DraftHatch;
+export type DraftShape = DraftLine | DraftCircle | DraftArc | DraftSpline | DraftText | DraftDim | DraftDiaDim | DraftHatch;
 export type DraftCurve = DraftLine | DraftCircle | DraftArc;
 
 /** 用紙。いまは A4 の横・縦 */
@@ -171,6 +181,8 @@ function isShape(v: unknown): v is DraftShape {
       return isVec2(s.c) && isNum(s.r) && s.r > 0;
     case "arc":
       return isVec2(s.c) && isNum(s.r) && s.r > 0 && isNum(s.a0) && isNum(s.a1);
+    case "spline":
+      return Array.isArray(s.points) && s.points.length >= 2 && s.points.every(isVec2) && typeof s.closed === "boolean";
     case "text":
       return isVec2(s.at) && typeof s.text === "string" && isNum(s.size) && s.size > 0;
     case "dim":

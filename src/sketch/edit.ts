@@ -111,6 +111,18 @@ export function updateText(s: SketchData, id: Id, patch: { text?: string; size?:
   return { entities: s.entities.map((e) => (e.id === id && e.type === "text" ? { ...e, ...patch } : e)), constraints: s.constraints };
 }
 
+/**
+ * 曲線を描く(2026-12-24)。points を順に通る なめらかな線。closed なら閉じた形にする。
+ * 点はふつうの点として作るので、あとからドラッグで形を直せる。
+ */
+export function addSpline(s: SketchData, points: PointSpec[], closed: boolean): { sketch: SketchData; splineId: Id } {
+  const added: SketchEntity[] = [];
+  const ids = points.map((p) => resolvePoint(p, added));
+  const splineId = newId("sp");
+  added.push({ id: splineId, type: "spline", points: ids, closed: closed || undefined });
+  return { sketch: { entities: [...s.entities, ...added], constraints: s.constraints }, splineId };
+}
+
 /** 中心・始点・終点で円弧を描く(始点から反時計回り)。終点は半径に合わせて調整する */
 export function addArc(s: SketchData, center: PointSpec, start: PointSpec, end: Vec2): SketchData {
   const added: SketchEntity[] = [];
@@ -246,6 +258,13 @@ export function drag(gcs: GcsWrapper, s: SketchData, target: DragTarget): Sketch
  */
 export function deleteItems(s: SketchData, ids: Id[]): SketchData {
   const gone = new Set(ids.filter((i) => i !== ORIGIN_ID));
+  // 曲線の とちゅうの点を消すときは、曲線ぜんぶではなく、その点だけを曲線から外す(点が足りなくなったら曲線も消す)
+  const entitiesIn = s.entities.map((e) => {
+    if (e.type !== "spline" || gone.has(e.id) || !e.points.some((p) => gone.has(p))) return e;
+    const rest = e.points.filter((p) => !gone.has(p));
+    return rest.length >= (e.closed ? 3 : 2) ? { ...e, points: rest } : e;
+  });
+  s = { entities: entitiesIn, constraints: s.constraints };
   // 消える曲線に使われている点のうち、他で使われていない点も消す
   let changed = true;
   while (changed) {
@@ -272,10 +291,10 @@ export function deleteItems(s: SketchData, ids: Id[]): SketchData {
 /** 補助線にする/戻す */
 export function toggleConstruction(s: SketchData, ids: Id[]): SketchData {
   const set = new Set(ids);
-  const curves = s.entities.filter((e) => set.has(e.id) && isCurve(e));
+  const curves = s.entities.filter((e) => set.has(e.id) && isOutline(e));
   const makeConstruction = curves.some((e) => !e.construction);
   return {
-    entities: s.entities.map((e) => (set.has(e.id) && isCurve(e) ? { ...e, construction: makeConstruction } : e)),
+    entities: s.entities.map((e) => (set.has(e.id) && isOutline(e) ? { ...e, construction: makeConstruction } : e)),
     constraints: s.constraints,
   };
 }
@@ -288,6 +307,8 @@ export function curveRefs(e: SketchEntity): Id[] {
       return [e.c];
     case "arc":
       return [e.c, e.start, e.end];
+    case "spline":
+      return e.points;
     case "text":
       return [e.p];
     default:
@@ -320,6 +341,11 @@ export function constraintRefs(c: SketchConstraint): Id[] {
 /** 線・円・円弧(輪郭になるもの)か。点と文字はちがう */
 export function isCurve(e: SketchEntity | undefined): e is CurveEntity {
   return !!e && (e.type === "line" || e.type === "circle" || e.type === "arc");
+}
+
+/** 輪郭の線になるもの(線・円・円弧・曲線)か。補助線にできるもの */
+export function isOutline(e: SketchEntity | undefined): boolean {
+  return isCurve(e) || e?.type === "spline";
 }
 
 function conflictMessage() {

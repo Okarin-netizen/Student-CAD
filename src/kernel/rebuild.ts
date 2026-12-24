@@ -23,7 +23,8 @@ import { add3, cross3, dot3, normalize3, scale3 } from "../math/vec";
 import { pointPos, solveSketch } from "../sketch/solver";
 import { moveBody, primitiveShape } from "./primitives";
 import { primitiveError } from "../doc/primitive";
-import { arcThrough, findProfiles, type Loop, type Region } from "../sketch/profiles";
+import { splinePolyline } from "../math/spline";
+import { arcThrough, findProfiles, type Loop, type LoopSegment, type Region } from "../sketch/profiles";
 
 export type FeatureStatus = { id: Id; ok: true; warning?: string } | { id: Id; ok: false; error: string };
 
@@ -629,7 +630,9 @@ export function sweepSketches(path: SketchFeature | undefined, profile: SketchFe
   const first = segs[0];
   // はじめの点での道すじの向き(スケッチの座標)
   let dir2: Vec2 = [first.to[0] - first.from[0], first.to[1] - first.from[1]];
-  if (first.kind === "arc") {
+  if (first.kind === "bezier" && Math.hypot(first.c1[0] - first.from[0], first.c1[1] - first.from[1]) > 1e-9) {
+    dir2 = [first.c1[0] - first.from[0], first.c1[1] - first.from[1]];
+  } else if (first.kind === "arc") {
     const at = arcThrough(first.from, first.mid, first.to);
     if (at) {
       const q = at(1e-3);
@@ -644,7 +647,7 @@ export function sweepSketches(path: SketchFeature | undefined, profile: SketchFe
     ok: true,
     make: () => {
       let pen = draw(first.from);
-      for (const sg of segs) pen = sg.kind === "line" ? pen.lineTo(sg.to) : pen.threePointsArcTo(sg.to, sg.mid);
+      for (const sg of segs) pen = penTo(pen, sg);
       const spine = (pen.done() as unknown as { sketchOnPlane: (p: Plane) => { wire: unknown } }).sketchOnPlane(new Plane(pathPlane.origin, pathPlane.xDir, pathPlane.normal)).wire;
       const wire = (loopDrawing(regions[0].outer).sketchOnPlane(new Plane(start, x, n)) as unknown as { wire: unknown }).wire;
       type W = Parameters<typeof genericSweep>[0];
@@ -679,10 +682,15 @@ function loopDrawing(loop: Loop): Drawing {
   if (loop.kind === "circle") return drawCircle(loop.r).translate(loop.center[0], loop.center[1]);
   const [first, ...rest] = loop.segments;
   let pen = draw(first.from);
-  for (const s of [first, ...rest]) {
-    pen = s.kind === "line" ? pen.lineTo(s.to) : pen.threePointsArcTo(s.to, s.mid);
-  }
+  for (const s of [first, ...rest]) pen = penTo(pen, s);
   return pen.close();
+}
+
+/** 輪郭の辺を1本、ペンでかく(線・円弧・曲線のベジェ) */
+function penTo<P extends { lineTo: (p: Vec2) => P; threePointsArcTo: (p: Vec2, m: Vec2) => P; cubicBezierCurveTo: (p: Vec2, c1: Vec2, c2: Vec2) => P }>(pen: P, s: LoopSegment): P {
+  if (s.kind === "line") return pen.lineTo(s.to);
+  if (s.kind === "arc") return pen.threePointsArcTo(s.to, s.mid);
+  return pen.cubicBezierCurveTo(s.to, s.c1, s.c2);
 }
 
 function sketchLines(s: SketchFeature): Float32Array {
@@ -707,6 +715,10 @@ function sketchLines(s: SketchFeature): Float32Array {
         const p = (k: number): [number, number] => [c[0] + e.r * Math.cos(a0 + (sweep * k) / n), c[1] + e.r * Math.sin(a0 + (sweep * k) / n)];
         seg(p(i), p(i + 1));
       }
+    } else if (e.type === "spline") {
+      // 曲線(2026-12-24): 点の間を 16 本の短い線にしてかく
+      const poly = splinePolyline(e.points.map((id) => pos.get(id) ?? [0, 0]), !!e.closed, 16);
+      for (let i = 0; i + 1 < poly.length; i++) seg(poly[i], poly[i + 1]);
     }
   }
   return Float32Array.from(out);

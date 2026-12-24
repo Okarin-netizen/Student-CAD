@@ -62,6 +62,17 @@ export interface ArcEntity extends EntityBase {
 }
 
 /**
+ * 曲線(2026-12-24 追加)。points の点を順に通る なめらかな線(src/math/spline.ts)。
+ * 点はふつうの点なので、ドラッグで動かしたり、寸法・拘束をつけたりできる。曲線そのものには拘束をつけない。
+ * closed なら、最後の点から始めの点へもつないで、それだけで閉じた形になる。
+ */
+export interface SplineEntity extends EntityBase {
+  type: "spline";
+  points: Id[];
+  closed?: boolean;
+}
+
+/**
  * 文字(名札など)。p の点が文字の左下(ベースライン)になる。
  * 輪郭の線ではないので、拘束はつけられない(位置は p の点で決める)。
  */
@@ -73,7 +84,7 @@ export interface TextEntity extends EntityBase {
   size: number;
 }
 
-export type SketchEntity = PointEntity | LineEntity | CircleEntity | ArcEntity | TextEntity;
+export type SketchEntity = PointEntity | LineEntity | CircleEntity | ArcEntity | SplineEntity | TextEntity;
 export type CurveEntity = LineEntity | CircleEntity | ArcEntity;
 
 /** どのスケッチにもある、動かない原点 */

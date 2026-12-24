@@ -8,7 +8,8 @@
 import { newId } from "../doc/ids";
 import { MIN_SIZE } from "./edit";
 import { add, circleCircle, dist, isCurve, lineCircle, midpoint, mul, normAngle, onArcSpan, sub } from "./geometry";
-import type { DraftArc, DraftCircle, DraftCurve, DraftLine, DraftShape, Vec2 } from "./types";
+import { nearestOnPolyline, splineBeziers, splinePolyline } from "../math/spline";
+import type { DraftArc, DraftCircle, DraftCurve, DraftLine, DraftShape, DraftSpline, Vec2 } from "./types";
 
 const TAU = Math.PI * 2;
 const dot = (a: Vec2, b: Vec2) => a[0] * b[0] + a[1] * b[1];
@@ -56,7 +57,40 @@ export function offsetShape(s: DraftShape, d: number, side: Vec2): DraftShape | 
     const r = dist(side, s.c) >= s.r ? s.r + d : s.r - d;
     return r < MIN_SIZE ? null : withId({ ...s, r });
   }
+  if (s.type === "spline") return offsetSpline(s, d, side);
   return null;
+}
+
+/**
+ * 曲線を平行にうつす(2026-12-24)。通る点を、曲線と直角の向きに d mm ずつ動かす。
+ * まがりが ゆるい曲線なら ほぼ同じ間に うつる(きつく まがった所では少しずれる。だいたいの形をかくため)。
+ */
+function offsetSpline(s: DraftSpline, d: number, side: Vec2): DraftSpline | null {
+  const bz = splineBeziers(s.points, s.closed);
+  if (!bz.length) return null;
+  // 通る点ごとの向き(接線)。点 i から出るベジェの ひかえの点の向き。閉じていない曲線の最後の点は、入ってくる向き
+  const pts = bz.map((b) => b[0]);
+  const tangents = bz.map((b) => sub(b[1], b[0]));
+  if (!s.closed) {
+    const last = bz[bz.length - 1];
+    pts.push(last[3]);
+    tangents.push(sub(last[3], last[2]));
+  }
+  // タップした側: 曲線の上の いちばん近い所で、左(+)か右(−)か
+  const poly = splinePolyline(s.points, s.closed, 32);
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i + 1 < poly.length; i++) {
+    const near = nearestOnPolyline(side, [poly[i], poly[i + 1]]);
+    if (near.d < bestD) [bestD, best] = [near.d, i];
+  }
+  const segDir = sub(poly[best + 1], poly[best]);
+  const sign = dot(sub(side, poly[best]), [-segDir[1], segDir[0]]) >= 0 ? 1 : -1;
+  const moved = pts.map((p, i) => {
+    const n = unit([-tangents[i][1], tangents[i][0]]);
+    return add(p, mul(n, d * sign));
+  });
+  return withId({ ...s, points: moved });
 }
 
 // ---- のばす・ちぢめる(伸縮) ----
@@ -288,6 +322,8 @@ function mapShape(s: DraftShape, f: (p: Vec2) => Vec2, angleMap: (a: number) => 
       return { ...s, c: f(s.c), at: f(s.at) };
     case "hatch":
       return { ...s, loop: s.loop.map(f), holes: s.holes?.map((h) => h.map(f)) };
+    case "spline":
+      return { ...s, points: s.points.map(f) };
   }
 }
 

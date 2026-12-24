@@ -89,6 +89,9 @@ export function checkSketch(sketch: Pick<SketchFeature, "entities" | "constraint
     } else if (e.type === "arc") {
       edges.push({ id: e.id, a: find(e.start), b: find(e.end) });
       arcs.push({ id: e.id, c: pos.get(e.c)!, r: e.r, a0: e.a0, a1: e.a1 });
+    } else if (e.type === "spline" && !e.closed && e.points.length >= 2) {
+      // 曲線(2026-12-24): 両はしをむすぶ辺として数える(閉じた曲線は、それだけで閉じているので数えない)
+      edges.push({ id: e.id, a: find(e.points[0]), b: find(e.points[e.points.length - 1]) });
     } else if (e.type === "circle") {
       circles.push({ id: e.id, c: pos.get(e.c)!, r: e.r });
     }
