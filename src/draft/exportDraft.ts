@@ -11,6 +11,7 @@ import { annotationParts, type AnnoParts } from "./annotate";
 import { arcPoints, normAngle, splineShapePoints } from "./geometry";
 import { splineSvgPath } from "../math/spline";
 import { FRAME_MARGIN, paperSize, scaleFactor, scaleLabel, type DraftDoc, type LineKind, type Vec2 } from "./types";
+import { JA_FONT_FAMILY } from "../util/jaFont";
 
 /** 線の太さ(用紙の mm)と点線のかたち。JIS の 太線 0.5・細線 0.25 にそろえる */
 export const LINE_STYLE: Record<LineKind, { width: number; dash?: string }> = {
@@ -28,7 +29,7 @@ export const KIND_LABEL: Record<LineKind, { name: string; use: string }> = {
   center: { name: "中心線", use: "穴や円の中心(一点鎖線)" },
 };
 
-const FONT = "'BIZ UDPGothic', 'BIZ UDPゴシック', 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+const FONT = JA_FONT_FAMILY;
 const n2 = (v: number) => String(Math.round(v * 100) / 100);
 
 /** 表題欄に入れること */
@@ -79,7 +80,7 @@ export function draftToSVG(d: DraftDoc, info: TitleInfo = {}): string {
   /** 用紙の点 → SVG 座標 */
   const Q = (p: Vec2) => `${n2(p[0])},${n2(H - p[1])}`;
   const out: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">`,
     `<rect width="${W}" height="${H}" fill="#fff"/>`,
     // わく(用紙のふちから 10mm)
     `<rect x="${FRAME_MARGIN}" y="${FRAME_MARGIN}" width="${W - 2 * FRAME_MARGIN}" height="${H - 2 * FRAME_MARGIN}" fill="none" stroke="#000" stroke-width="0.7"/>`,

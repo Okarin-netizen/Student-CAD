@@ -7,6 +7,7 @@
 import type { DrawingNotes, Vec2 } from "../doc/types";
 import type { DrawingKind, ProjectedView } from "../kernel/projection";
 import { escapeXml } from "../util/xml";
+import { JA_FONT_FAMILY } from "../util/jaFont";
 
 export const PAPER = { width: 297, height: 210 } as const;
 
@@ -623,7 +624,7 @@ const n2 = (v: number) => String(Math.round(v * 100) / 100);
 export function sheetToSVG(sheet: Sheet): string {
   const H = PAPER.height;
   const out: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${PAPER.width}mm" height="${H}mm" viewBox="0 0 ${PAPER.width} ${H}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" width="${PAPER.width}mm" height="${H}mm" viewBox="0 0 ${PAPER.width} ${H}">`,
     `<rect width="${PAPER.width}" height="${H}" fill="#fff"/>`,
     '<g fill="none" stroke-linecap="round" stroke-linejoin="round">',
   ];
@@ -631,7 +632,7 @@ export function sheetToSVG(sheet: Sheet): string {
     const tag = l.style === "arrow" ? "polygon" : "polyline";
     out.push(`<${tag} ${SVG_STYLE[l.style]} points="${l.points.map(([x, y]) => `${n2(x)},${n2(H - y)}`).join(" ")}"/>`);
   }
-  out.push("</g>", '<g fill="#000" font-family="\'BIZ UDPGothic\', \'BIZ UDPゴシック\', \'Hiragino Sans\', \'Noto Sans JP\', sans-serif">');
+  out.push("</g>", `<g fill="#000" font-family="${JA_FONT_FAMILY}">`);
   for (const t of sheet.texts) {
     const [x, y] = [n2(t.at[0]), n2(H - t.at[1])];
     const rot = t.rotate ? ` transform="rotate(${-t.rotate} ${x} ${y})"` : "";
