@@ -3743,3 +3743,32 @@ button.template.primary small {
     box-shadow: -6px 0 8px -4px #0002;
   }
 }
+
+/* ---- 2D製図: 図をかえる(2026-12-25) ---- */
+/* 3つ ならぶ えらぶボタンが 1行に入るように、ふつうの画面より広くする */
+.dialog.convert-dialog {
+  width: min(560px, calc(100% - 24px));
+}
+.convert-dialog .segmented {
+  grid-template-columns: repeat(3, 1fr);
+}
+.convert-dialog .segmented.two {
+  grid-template-columns: 1fr 1fr;
+}
+.convert-notes {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.9rem;
+  color: var(--muted, #555);
+}
+/* スマホでは「キャビネット図」がボタンからはみ出したので、文字を少し小さくし、入らなければ折り返す */
+.convert-dialog .segmented button {
+  padding-inline: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .convert-dialog .segmented button {
+    font-size: 0.85rem;
+  }
+}

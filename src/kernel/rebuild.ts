@@ -678,7 +678,7 @@ export function applyShell(body: Shape3D, f: ShellFeature): ShellResult {
   }
 }
 
-function loopDrawing(loop: Loop): Drawing {
+export function loopDrawing(loop: Loop): Drawing {
   if (loop.kind === "circle") return drawCircle(loop.r).translate(loop.center[0], loop.center[1]);
   const [first, ...rest] = loop.segments;
   let pen = draw(first.from);
