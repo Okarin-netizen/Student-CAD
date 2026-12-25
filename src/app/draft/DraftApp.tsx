@@ -20,6 +20,7 @@ import { toast } from "../store";
 import { DraftEditor, type DraftTool } from "./DraftEditor";
 import { canUndoDraft, commitDraft, getDraft, redoDraft, replaceDraft, undoStep, useDraft } from "./draftStore";
 import { PaperDialog } from "./PaperDialog";
+import { ConvertDialog } from "./ConvertDialog";
 
 interface Props {
   /** トップページの「ファイルをひらく」で えらんだ図面(なければ、保存してある図面を開く) */
@@ -48,6 +49,8 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
   const [savedDoc, setSavedDoc] = useState<DraftDoc | null>(null);
   const [dialog, setDialog] = useState<"new" | "paper" | null>(null);
   const [pendingOpen, setPendingOpen] = useState<DraftDoc | null>(null);
+  /** 図をかえる(2026-12-25): 読む線。null なら画面を出さない */
+  const [convertShapes, setConvertShapes] = useState<DraftShape[] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // ---- 始めるとき: 開いたファイル・保存してある図面・白紙 ----
@@ -106,6 +109,12 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
     const sk = draftToSketch(shapes);
     if (!sk) return toast("3D にできる線(太い線・細い線の 線・円・円弧)がありません", "error");
     onTo3D(sk);
+  };
+
+  // ---- 図をかえる(第三角法・等角図・キャビネット図) ----
+  const convert = (shapes: DraftShape[]) => {
+    if (!shapes.some((s) => s.type !== "text" && s.type !== "dim" && s.type !== "dia" && s.type !== "hatch")) return toast("かえる図がありません。先に図をかいてください", "error");
+    setConvertShapes(shapes);
   };
 
   // ---- ファイル ----
@@ -167,6 +176,7 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
     { id: "draft-print", icon: "print", label: "印刷 / PDF", desc: `A4 ${doc.orientation === "landscape" ? "横" : "縦"}・${scaleLabel(doc.scale)}`, run: print },
     { id: "draft-svg", icon: "drawing", label: "SVG で保存", desc: "きれいな絵のファイル", run: exportSVG },
     { id: "draft-dxf", icon: "export", label: "DXF で保存", desc: "Jw_cad・レーザー加工機などで開く", run: exportDXF },
+    { id: "draft-convert", icon: "convert", label: "図をかえる", desc: "第三角法・等角図・キャビネット図を、ほかの図にかき直す", run: () => convert(doc.shapes) },
     { id: "draft-to3d", icon: "extrude", label: "3D にする", desc: "太い線・細い線の形を、3D の絵にして押し出す", run: () => to3D(doc.shapes) },
   ];
 
@@ -224,7 +234,7 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
         </div>
       </header>
 
-      <main className="workspace">{loaded && <DraftEditor doc={doc} tool={tool} setTool={setTool} lineKind={lineKind} setLineKind={setLineKind} onTo3D={to3D} />}</main>
+      <main className="workspace">{loaded && <DraftEditor doc={doc} tool={tool} setTool={setTool} lineKind={lineKind} setLineKind={setLineKind} onTo3D={to3D} onConvert={convert} />}</main>
 
       {/* 印刷するときだけ出る紙(画面では かくれている) */}
       <div className={`sheet-print draft-print ${doc.orientation}`} dangerouslySetInnerHTML={{ __html: draftToSVG(doc, info) }} />
@@ -255,6 +265,7 @@ export function DraftApp({ initial, onTop, onTo3D }: Props) {
           onCancel={() => setDialog(null)}
         />
       )}
+      {convertShapes && <ConvertDialog doc={doc} shapes={convertShapes} onClose={() => setConvertShapes(null)} />}
       {pendingOpen && (
         <ConfirmDialog
           label="図面をひらく確認"
