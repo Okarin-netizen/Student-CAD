@@ -14,6 +14,8 @@ import type { CadDocument } from "../doc/types";
 import type { Measure } from "../doc/assignment";
 import { projectViews, type DrawingKind, type ProjectedView } from "../kernel/projection";
 import { make3MF } from "../export/threemf";
+import { solidFromViews } from "../kernel/fromViews";
+import type { ViewSet } from "../draft/convert/readViews";
 
 export interface RebuildReply {
   statuses: FeatureStatus[];
@@ -88,6 +90,24 @@ const api = {
   async drawing(kind: DrawingKind, withHidden: boolean): Promise<ProjectedView[] | null> {
     if (!body) return null;
     return projectViews(body, kind, withHidden);
+  },
+
+  /**
+   * 図の変換(2026-12-25): 3つの向きの りんかく から立体を組み立て、たのまれた種類の図をかく。
+   * 作業中の立体(body)は変えない。立体ができなければ null。
+   * 第三角法は かくれ線あり(等角図はそえない)、等角図・キャビネット図は かくれ線なし。
+   */
+  async convertViews(views: ViewSet, kinds: DrawingKind[]): Promise<Partial<Record<DrawingKind, ProjectedView[]>> | null> {
+    await init();
+    const solid = solidFromViews(views);
+    if (!solid) return null;
+    try {
+      const out: Partial<Record<DrawingKind, ProjectedView[]>> = {};
+      for (const k of kinds) out[k] = k === "thirdAngle" ? projectViews(solid, k, true).slice(0, 3) : projectViews(solid, k, false);
+      return out;
+    } finally {
+      solid.delete();
+    }
   },
 
   async export3MF(title: string): Promise<ArrayBuffer | null> {

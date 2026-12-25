@@ -64,9 +64,11 @@ interface Props {
   setLineKind: (k: LineKind) => void;
   /** 2D の形を 3D の絵にする(えらんだ線だけ) */
   onTo3D: (shapes: DraftShape[]) => void;
+  /** えらんだ線の図を、ほかの種類の図にかき直す(2026-12-25) */
+  onConvert: (shapes: DraftShape[]) => void;
 }
 
-export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D }: Props) {
+export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D, onConvert }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const f = scaleFactor(doc.scale);
   const paper = paperInWorld(doc);
@@ -658,6 +660,21 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
             {t.label}
           </button>
         ))}
+        {/* 図をかえる(2026-12-25): しあげる の組に、道具ではなく すぐ画面が出るボタンとして置く */}
+        {group === "finish" && (
+          <button
+            type="button"
+            className="tool"
+            data-testid="draft-finish-convert"
+            data-tip="第三角法・等角図・キャビネット図を読んで、ほかの種類の図にかき直します(えらんだ線があれば、その線だけ)"
+            onClick={() => onConvert(selection.length ? doc.shapes.filter((x) => selection.includes(x.id)) : doc.shapes)}
+          >
+            <span className="tool-icon" aria-hidden>
+              <Icon name="convert" size={22} />
+            </span>
+            図をかえる
+          </button>
+        )}
         {tool === "polygon" && (
           <div className="sides">
             <button type="button" aria-label="角を減らす" onClick={() => setSides((n) => Math.max(3, n - 1))}>
@@ -835,6 +852,11 @@ export function DraftEditor({ doc, tool, setTool, lineKind, setLineKind, onTo3D 
         {selection.length > 0 && (
           <button type="button" onClick={() => onTo3D(doc.shapes.filter((x) => selection.includes(x.id)))} data-testid="draft-selected-to3d" data-tip="えらんだ形を、3D の絵(上の面)にして、押し出して立体にします">
             <Icon name="extrude" /> 3Dにする
+          </button>
+        )}
+        {selection.length > 0 && (
+          <button type="button" onClick={() => onConvert(doc.shapes.filter((x) => selection.includes(x.id)))} data-testid="draft-selected-convert" data-tip="えらんだ図(第三角法・等角図・キャビネット図)を、ほかの種類の図にかき直します">
+            <Icon name="convert" /> 図をかえる
           </button>
         )}
         {tool === "dimension" && (

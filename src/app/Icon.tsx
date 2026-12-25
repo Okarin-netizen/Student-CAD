@@ -7,6 +7,7 @@
 
 export type IconName =
   | "sketch"
+  | "convert"
   | "extrude"
   | "cut"
   | "revolve"
@@ -87,6 +88,8 @@ export type IconName =
 
 const PATHS: Record<IconName, string> = {
   sketch: "M3 21h4L19 9l-4-4L3 17z M13 7l4 4",
+  // 図をかえる(2026-12-25): 行って もどる2本の矢印
+  convert: "M4 8h13 M14 5l3 3-3 3 M20 16H7 M10 13l-3 3 3 3",
   extrude: "M4 15l8 4 8-4 M4 15l8-4 8 4 M12 11V3 M9 6l3-3 3 3",
   cut: "M4 6h16v12H4z M9 12a3 3 0 106 0 3 3 0 00-6 0",
   revolve: "M4 12a8 3.5 0 1016 0 8 3.5 0 00-16 0 M12 3v18 M16.5 6.2l2.6 1.9-3.1.9",
