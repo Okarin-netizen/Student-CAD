@@ -8,6 +8,7 @@
 // だから「実際のサイズ(100%)」で印刷し、黒い四角が 10cm あるか定規でたしかめる。
 
 import { Dictionary } from "./aruco";
+import { JA_FONT_FAMILY } from "../../util/jaFont";
 
 /** マーカーの種類と番号 */
 export const MARKER_DICTIONARY = "ARUCO_MIP_36h12";
@@ -68,7 +69,7 @@ export function markerSheetSvg(): string {
   const H = 297;
   const mx = (W - MARKER_MM) / 2;
   const my = 60;
-  const font = `font-family="'BIZ UDPGothic','Hiragino Sans','Noto Sans JP',sans-serif"`;
+  const font = `xml:lang="ja" font-family="${JA_FONT_FAMILY}"`;
   const lines = [
     "1. 「実際のサイズ(100%)」で印刷し、黒い四角が 10cm あるか定規でたしかめる",
     "2. 机の上に置くか、手に持ってカメラにうつす(折ったり曲げたりしない)",

@@ -10,6 +10,7 @@
 
 import type { Vec3 } from "../doc/types";
 import { escapeXml } from "../util/xml";
+import { JA_FONT_FAMILY } from "../util/jaFont";
 
 /** 部品(同じ大きさのものは count でまとめる) */
 export interface CutPart {
@@ -185,5 +186,5 @@ export function cutListSvg(list: CutList, layout: Layout, title: string, author:
   });
   out.push(t(M, Math.min(H - 4, y + 2), "木目は板の長さの向き。先に横に切ってから、たてに切ります。", 3));
   const height = Math.max(H, y + 8);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${height}mm" viewBox="0 0 ${W} ${height}" font-family="'Hiragino Sans','Noto Sans JP',sans-serif"><rect width="${W}" height="${height}" fill="#fff"/>${out.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${height}mm" viewBox="0 0 ${W} ${height}" xml:lang="ja" font-family="${JA_FONT_FAMILY}"><rect width="${W}" height="${height}" fill="#fff"/>${out.join("")}</svg>`;
 }

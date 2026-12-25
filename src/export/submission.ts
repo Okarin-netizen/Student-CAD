@@ -11,6 +11,7 @@ import { fmt } from "../doc/assignment";
 import type { CadDocument, Feature } from "../doc/types";
 import { makeZip } from "./zip";
 import { escapeXml } from "../util/xml";
+import { JA_FONT_FAMILY } from "../util/jaFont";
 import { safeFileName } from "../util/fileName";
 import { lookOf } from "../doc/looks";
 
@@ -170,7 +171,7 @@ export function reportHTML(input: SubmissionInput, now: Date): string {
 <html lang="ja"><head><meta charset="utf-8"><title>提出カード ${escapeXml(student.name)} ${escapeXml(doc.name)}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;margin:24px auto;max-width:720px;padding:0 16px;color:#1f2933;background:#fff}
+body{font-family:${JA_FONT_FAMILY};margin:24px auto;max-width:720px;padding:0 16px;color:#1f2933;background:#fff}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-left:4px solid #2f6fdf;padding-left:8px}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd2d9;padding:6px 8px;text-align:left;vertical-align:top;white-space:pre-wrap}th{background:#f0f4f8;width:9em;font-weight:600}
 .ok{color:#1a7f37}.ng{color:#b42318}.muted{color:#616e7c;font-size:13px}img{max-width:100%;border:1px solid #cbd2d9;border-radius:6px;background:#f5f7fa}

@@ -59,8 +59,12 @@
   --z-camera: 70; /* マーカー AR のカメラ画面 */
   --z-tip: 1000; /* ボタンの説明(いちばん上) */
   color-scheme: light;
-  /* 読みまちがえにくい UD 書体を先に使う(Windows は BIZ UDPゴシック、iPad はヒラギノ、Chromebook は Noto) */
-  font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif;
+  /* 読みまちがえにくい UD 書体を先に使う(Windows は BIZ UDPゴシック、iPad はヒラギノ、Chromebook は Noto)。
+     2026-12-26: system-ui を外した。日本語の書体がない端末で system-ui の中国語の書体が選ばれ、
+     漢字が中国語の形(「角」など)になっていたため。最後の sans-serif は lang="ja" を見て日本語の書体をさがす。
+     同じ並びを src/util/jaFont.ts(図面の SVG・提出カード・3D の文字)にも書いている */
+  --font-ja: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, "IPAexGothic", "IPAPGothic", sans-serif;
+  font-family: var(--font-ja);
   font-size: 17px;
   color: var(--text);
   background: var(--bg);
@@ -3477,7 +3481,7 @@ button.template.primary small {
 
 .dr-text {
   fill: var(--text);
-  font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--font-ja);
 }
 
 .dr-text.selected {
@@ -3551,7 +3555,7 @@ button.template.primary small {
 
 .dr-dim-text {
   fill: var(--text);
-  font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--font-ja);
 }
 
 .dr-anno.selected .dr-dim-line,

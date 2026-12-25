@@ -19,7 +19,7 @@
   /* タッチで押しやすい最小サイズ(Apple のガイドラインの 44pt 以上) */
   --touch: 48px;
   color-scheme: light;
-  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  font-family: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, "IPAPGothic", sans-serif; /* system-ui は漢字が中国語の形になる端末があるので使わない */
   color: var(--text);
   background: var(--bg);
 }

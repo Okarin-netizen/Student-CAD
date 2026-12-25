@@ -13,6 +13,7 @@ import type { BasePlaneName, Vec3 } from "../doc/types";
 import { viewerColors as C, cssColor } from "./viewerColors";
 import { lookOf, type Look } from "../doc/looks";
 import { bodyMaterial } from "./lookMaterial";
+import { JA_FONT_FAMILY } from "../util/jaFont";
 import { cutFaceMesh, drawMeasureMarks, drawOverhangs, sectionPlane, snapMeasurePoint, type MeasureHit, type Section } from "./viewerInspect";
 
 const PAPER_LOOK = lookOf(undefined);
@@ -572,7 +573,7 @@ function textSprite(text: string, color: number): THREE.Sprite {
   c.width = 256;
   c.height = 64;
   const g = c.getContext("2d")!;
-  g.font = "bold 40px sans-serif";
+  g.font = `bold 40px ${JA_FONT_FAMILY}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillStyle = cssColor(color);
@@ -595,7 +596,7 @@ function labelMaterial(text: string): THREE.MeshBasicMaterial {
   g.lineWidth = 6;
   g.strokeRect(3, 3, 122, 122);
   g.fillStyle = C.cubeText;
-  g.font = "bold 64px sans-serif";
+  g.font = `bold 64px ${JA_FONT_FAMILY}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(text, 64, 68);
