@@ -40,6 +40,8 @@ export function ConvertDialog({ doc, shapes, onClose }: Props) {
   /** かえる先: 1つ(others の番号)か、両方 */
   const [to, setTo] = useState<0 | 1 | "both">(0);
   const [replace, setReplace] = useState(false);
+  /** 等角図・キャビネット図にも かくれ線をかくか(2026-12-26。学校の図では ふつう かかないので、はじめは かかない) */
+  const [withHidden, setWithHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "choose" });
   useEscape(() => phase.step !== "busy" && onClose());
@@ -53,8 +55,10 @@ export function ConvertDialog({ doc, shapes, onClose }: Props) {
     setPhase({ step: "busy" });
     let views;
     try {
-      // くらべるために、もとの図の種類も いっしょに かいてもらう
-      views = await convertViews(read.views, [...targets, from]);
+      // くらべるために、もとの図の種類も いっしょに かいてもらう。
+      // もとの等角図・キャビネット図に かくれ線があれば、くらべる図にも かくれ線を入れる
+      const sourceHidden = shapes.some((s) => s.kind === "hidden");
+      views = await convertViews(read.views, [...targets.map((kind) => ({ kind, hidden: withHidden })), { kind: from, hidden: sourceHidden }]);
     } catch (err) {
       console.error(err);
       views = null;
@@ -69,14 +73,14 @@ export function ConvertDialog({ doc, shapes, onClose }: Props) {
     let all: DraftShape[] = [];
     let size: Vec2 = [0, 0];
     for (const k of targets) {
-      const r = viewsToShapes(views[k] ?? [], k, gap);
+      const r = viewsToShapes(views[targets.indexOf(k)] ?? [], k, gap);
       const x = size[0] ? size[0] + gap : 0;
       all = [...all, ...moveShapes(r.shapes, [x, 0])];
       size = [x + r.size[0], Math.max(size[1], r.size[1])];
     }
     const placed = placeResult(doc, all, size, read.area, gap, replace);
     commitDraft(placed.doc);
-    const differs = !sameAsSource(read.source, views[from] ?? []);
+    const differs = !sameAsSource(read.source, views[targets.length] ?? []);
     setPhase({ step: "done", notes: read.notes, differs, replaced: placed.replaced, made: targets.map((k) => KIND_LABEL[k]).join("と") });
   };
 
@@ -159,6 +163,12 @@ export function ConvertDialog({ doc, shapes, onClose }: Props) {
           </div>
           <small className="muted">{replace ? "もとの図(まわりの寸法もふくむ)を消して、その場所にかきます" : "用紙のあいている所にかきます。入りきらないときは、もとの図とおきかえます"}</small>
         </div>
+        {targets.some((k) => k !== "thirdAngle") && (
+          <label className="check">
+            <input type="checkbox" checked={withHidden} onChange={(e) => setWithHidden(e.target.checked)} data-testid="draft-convert-hidden" />
+            等角図・キャビネット図にも かくれ線(破線)をかく
+          </label>
+        )}
         {shapes.length < doc.shapes.length && <p className="muted">えらんだ線だけを読みます。</p>}
         {error && (
           <p className="panel-warning" role="alert" data-testid="draft-convert-error">

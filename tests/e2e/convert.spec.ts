@@ -97,3 +97,18 @@ test("ならびが合わない図は、直し方を出す", async ({ page }) => 
   await expect(page.getByTestId("draft-convert-error")).toBeVisible();
   await page.getByTestId("draft-convert-cancel").click();
 });
+
+test("等角図・キャビネット図にも かくれ線をかける(2026-12-26)", async ({ page }) => {
+  const canvas = await openWith(page, lBlock);
+  await page.getByTestId("draft-file-menu").click();
+  await page.getByTestId("draft-convert").click();
+  await page.getByTestId("draft-convert-to-both").click();
+  await page.getByTestId("draft-convert-replace").click();
+  // はじめは かかない(学校の等角図・キャビネット図では ふつう かかない)
+  await expect(page.getByTestId("draft-convert-hidden")).not.toBeChecked();
+  await page.getByTestId("draft-convert-hidden").check();
+  await page.getByTestId("draft-convert-ok").click();
+  await page.getByTestId("draft-convert-close").click();
+  // L字のうしろの辺が 破線になる
+  await expect(canvas.locator('[data-kind="hidden"]').first()).toBeAttached();
+});

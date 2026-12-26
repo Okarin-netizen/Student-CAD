@@ -156,4 +156,21 @@ describe("等角図・キャビネット図を読む", () => {
       expect(sameAsSource(r.source, projectViews(body, kind, false))).toBe(true);
     });
   }
+
+  it("かくれ線(破線)の入った等角図も読めて、かき直した図にも かくれ線を入れられる(2026-12-26)", () => {
+    const L = makeBox([0, 0, 0], [40, 20, 10]).fuse(makeBox([0, 0, 0], [15, 20, 30]));
+    const v = projectViews(L, "isometric", true)[0];
+    expect(v.hidden.length).toBeGreaterThan(0);
+    const at = (p: Vec2): Vec2 => [p[0] + 50, p[1] + 40];
+    const shapes = [...v.visible.map((l) => line(at(l[0]), at(l[l.length - 1]))), ...v.hidden.map((l) => line(at(l[0]), at(l[l.length - 1]), "hidden"))];
+    const r = readDrawing(shapes, "isometric");
+    if (!r.ok) throw new Error(r.reason);
+    const body = solidFromViews(r.views)!;
+    expect(measureVolume(body)).toBeCloseTo((40 * 10 + 15 * 20) * 20, 0);
+    // もとの図に かくれ線があるので、かくれ線ありで かき直すと同じ
+    expect(sameAsSource(r.source, projectViews(body, "isometric", true))).toBe(true);
+    // キャビネット図にも かくれ線が入る(破線の線になる)
+    const cab = viewsToShapes(projectViews(body, "cabinet", true), "cabinet", 10).shapes;
+    expect(cab.some((s) => s.kind === "hidden")).toBe(true);
+  });
 });
