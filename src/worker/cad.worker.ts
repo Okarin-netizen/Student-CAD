@@ -95,16 +95,15 @@ const api = {
   /**
    * 図の変換(2026-12-25): 3つの向きの りんかく から立体を組み立て、たのまれた種類の図をかく。
    * 作業中の立体(body)は変えない。立体ができなければ null。
-   * 第三角法は かくれ線あり(等角図はそえない)、等角図・キャビネット図は かくれ線なし。
+   * 第三角法は いつも かくれ線あり(等角図はそえない)。等角図・キャビネット図は hidden のとき かくれ線もかく(2026-12-26)。
+   * 答えは requests と同じ順。
    */
-  async convertViews(views: ViewSet, kinds: DrawingKind[]): Promise<Partial<Record<DrawingKind, ProjectedView[]>> | null> {
+  async convertViews(views: ViewSet, requests: { kind: DrawingKind; hidden: boolean }[]): Promise<ProjectedView[][] | null> {
     await init();
     const solid = solidFromViews(views);
     if (!solid) return null;
     try {
-      const out: Partial<Record<DrawingKind, ProjectedView[]>> = {};
-      for (const k of kinds) out[k] = k === "thirdAngle" ? projectViews(solid, k, true).slice(0, 3) : projectViews(solid, k, false);
-      return out;
+      return requests.map(({ kind, hidden }) => (kind === "thirdAngle" ? projectViews(solid, kind, true).slice(0, 3) : projectViews(solid, kind, hidden)));
     } finally {
       solid.delete();
     }

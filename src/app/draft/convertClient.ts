@@ -17,7 +17,7 @@ function worker(): Comlink.Remote<CadWorkerApi> {
   return api;
 }
 
-/** 立体を組み立てて、たのんだ種類の図の線を返す。組み立てられなければ null */
-export async function convertViews(views: ViewSet, kinds: DrawingKind[]): Promise<Partial<Record<DrawingKind, ViewLines[]>> | null> {
-  return (await worker().convertViews(views, kinds)) as Partial<Record<DrawingKind, ViewLines[]>> | null;
+/** 立体を組み立てて、たのんだ種類の図の線を返す(たのんだ順)。hidden なら等角図・キャビネット図にも かくれ線をかく。組み立てられなければ null */
+export async function convertViews(views: ViewSet, requests: { kind: DrawingKind; hidden: boolean }[]): Promise<ViewLines[][] | null> {
+  return (await worker().convertViews(views, requests)) as ViewLines[][] | null;
 }
