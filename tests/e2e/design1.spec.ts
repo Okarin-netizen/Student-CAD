@@ -5,15 +5,16 @@
 
 import { expect, test } from "@playwright/test";
 
-test("まだ押せないボタンも、うすくせず読める濃さで出す(点線のわく)", async ({ page }) => {
+// 2026-12-27 伝わるデザイン: 点線のわく → わくなし(押せるボタンだけ わくと白い面)に変えた
+test("まだ押せないボタンも、うすくせず読める濃さで出す(わくなし)", async ({ page }) => {
   await page.goto("/?cad");
   for (const id of ["new-extrude", "undo"]) {
     const look = await page.getByTestId(id).evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { opacity: cs.opacity, border: cs.borderTopStyle, color: cs.color };
+      return { opacity: cs.opacity, border: cs.borderTopColor, color: cs.color };
     });
     expect(look.opacity).toBe("1");
-    expect(look.border).toBe("dashed");
+    expect(look.border).toBe("rgba(0, 0, 0, 0)");
     expect(look.color).toBe("rgb(91, 105, 99)");
   }
 });

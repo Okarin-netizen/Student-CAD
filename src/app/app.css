@@ -144,12 +144,13 @@ button:active:not(:disabled) {
 }
 
 /* 押せないボタン(2026-11-21 見直し): うすくすると蛍光灯やプロジェクターで読めなかった(2.84:1)。
-   文字は読める濃さ(4.5:1 以上)のまま、わくを点線にして「まだ押せない」を形で見せる */
+   文字は読める濃さ(4.5:1 以上)のまま、形で「まだ押せない」を見せる。
+   2026-12-27 伝わるデザイン: 点線のわくが画面じゅうに出て うるさかったので、わくを消して地の色にする
+   (押せるボタン = 白い面と わく、押せないボタン = わくなし。色ではなく形で分かる) */
 button:disabled {
   color: var(--disabled-text);
-  border-style: dashed;
-  border-color: var(--border);
-  background: var(--surface);
+  border-color: transparent;
+  background: transparent;
   cursor: default;
 }
 
@@ -164,19 +165,26 @@ button.primary {
   font-weight: 700;
 }
 
+/* 2026-12-27 伝わるデザイン: ふだんの画面の色を「地・墨・みどり(次に押す)・オレンジ(えらんだ物)」の4つにしぼる。
+   赤はまちがい・立体にできない原因の印と、やり直せない操作の確認だけに使い、
+   「けす」ボタンはふつうのボタンにする(作業のれきし・基準の数は消す前に確認が出る。絵の線は もどすで取り消せる) */
 button.danger {
+  color: var(--text);
+}
+
+/* やり直せない操作の確認(「けしますか?」など)の決めるボタンだけは、赤で「あぶない」を知らせる */
+.dialog-actions button.danger:not(:disabled) {
   color: var(--danger);
   border-color: #f2b8b5;
   background: var(--danger-bg);
 }
 
-/* みどり・赤のボタンも、押せないときは ふつうの押せないボタンと同じ見た目にする */
+/* みどりのボタンも、押せないときは ふつうの押せないボタンと同じ見た目にする */
 button.primary:disabled,
 button.danger:disabled {
   color: var(--disabled-text);
-  background: var(--surface);
-  border-color: var(--border);
-  border-style: dashed;
+  background: transparent;
+  border-color: transparent;
 }
 
 .muted {
@@ -409,7 +417,8 @@ button.danger:disabled {
    押せないボタンと同じく、うすくせず点線のわくで見せる(2026-11-21) */
 .step.not-ready {
   color: var(--disabled-text);
-  border-style: dashed;
+  border-color: transparent;
+  background: transparent;
 }
 
 .step.not-ready svg {
@@ -873,9 +882,10 @@ button.danger:disabled {
   pointer-events: auto;
 }
 
+/* 2026-12-27 伝わるデザイン: 説明は ふつうの太さにする(太字は見出し・ボタンだけにして、強弱をはっきりさせる) */
 .sk-hint {
   margin: 0;
-  font-weight: 700;
+  font-weight: 400;
   background: #ffffffe6;
   border: var(--bw) solid var(--border);
   border-radius: var(--r);
@@ -3595,7 +3605,8 @@ button.template.primary small {
 .draft-groups {
   display: flex;
   flex: none;
-  border: var(--bw) solid var(--line);
+  /* 2026-12-27 ほかのボタンと同じ うすい線にする(ここだけ墨の線だった) */
+  border: var(--bw) solid var(--border);
   border-radius: var(--r);
   overflow: hidden;
   margin-right: 6px;
@@ -3610,12 +3621,15 @@ button.template.primary small {
 }
 
 .draft-groups button + button {
-  border-left: var(--bw) solid var(--line);
+  border-left: var(--bw) solid var(--border);
 }
 
+/* 2026-12-27 伝わるデザイン: 「えらんでいる」の見た目をほかの所(.segmented .active・道具)とそろえる
+   (前は ここだけ墨のべたぬりで、意味がちがうように見えた) */
 .draft-groups button.active {
-  background: var(--text);
-  color: #fff;
+  background: var(--pick);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* 寸法・斜線(細い線)。寸法は三角定規のみどりではなく墨にする(印刷と同じ見た目) */
