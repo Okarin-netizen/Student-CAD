@@ -74,6 +74,31 @@
   box-sizing: border-box;
 }
 
+/* 2026-12-27 伝わるデザイン: 日本語の文を ことばの切れ目で折り返し、最後の行に1〜2字だけ残さない。
+   (Chrome・Chromebook は auto-phrase で文節ごと、iPad は pretty だけ効く。ボタンはもとから1行) */
+body {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 2026-12-27 伝わるデザイン: ダイアログ・パネルの説明文は行間を 0.6 文字ぶんあける
+   (前は ふつうの行間 1.2 ほどで、2行以上の説明が つまって読みにくかった) */
+.dialog p,
+.panel p,
+.dialog .muted,
+.panel .muted {
+  line-height: 1.6;
+}
+
+.export-menu small {
+  line-height: 1.45;
+}
+
+/* 操作の説明は、1つの操作の中で折り返さない(3D の「ドラッグでまわす」など) */
+.howto-item {
+  white-space: nowrap;
+}
+
 html,
 body,
 #root {
@@ -276,6 +301,11 @@ button.danger:disabled {
   color: var(--muted);
   font-size: 0.9rem;
   margin: 6px;
+}
+
+/* ダイアログの中では、上の説明文と左はしをそろえる(2026-12-27) */
+.dialog .tree-empty {
+  margin: 6px 0;
 }
 
 .tree ol {
@@ -503,6 +533,22 @@ button.danger:disabled {
   margin: 0 0 12px;
 }
 
+/* 2026-12-27 伝わるデザイン: ダイアログの項目は「名前と入れる所」を近く、項目どうしを離す
+   (前は どちらも 4〜8px で、名前が上の項目のものにも見えた) */
+.dialog .field {
+  margin: 14px 0;
+}
+
+.dialog h3 + .field {
+  margin-top: 0;
+}
+
+/* 項目が多いダイアログ(用紙と縮尺など)は、画面に入らないときだけ中をスクロールする */
+.dialog {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+
 .dialog-actions {
   display: flex;
   gap: 8px;
@@ -633,6 +679,12 @@ button.danger:disabled {
 .sk-actions {
   border-top: var(--bw) solid var(--border);
   padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+/* 2026-12-27 伝わるデザイン: 2D製図の下のバーで、「線の種類」と、道具ごとの切りかえ(寸法の向きなど)を
+   余白で分ける(前は同じ間かくで ならび、ひと続きに見えた) */
+.draft-actions .kind-btn + :not(.kind-btn) {
+  margin-left: 16px;
 }
 
 .sk-actions-title {
@@ -830,6 +882,8 @@ button.danger:disabled {
   padding: 8px 12px;
   font-size: 0.9rem;
   max-width: 560px;
+  /* 2026-12-27 伝わるデザイン: 2行になる説明が つまらないよう、行間をあける */
+  line-height: 1.5;
   pointer-events: none !important;
 }
 
@@ -1392,6 +1446,13 @@ button.danger:disabled {
   font-weight: 400;
 }
 
+/* 2026-12-27 伝わるデザイン: アイコンと名前の間をそろえてあける */
+.export-menu strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ---- フェーズ3: 課題・提出・作り方の再生 ---- */
 
 .file-menu {
@@ -1407,6 +1468,7 @@ button.danger:disabled {
 .file-menu button {
   flex-direction: row;
   align-items: center; /* 文字をボタンのたての真ん中に */
+  gap: 8px; /* 2026-12-27 アイコンと名前がくっついていたので離す */
 }
 
 /* 課題カード(3D の右上) */
@@ -1604,14 +1666,19 @@ button.danger:disabled {
   margin-bottom: 6px;
 }
 
+/* 2026-12-27 伝わるデザイン: 色の丸と名前がくっついていたので、flex にして間をあける。
+   えらんだ時の見た目は、ほかの「えらぶボタン」(.segmented .active)とそろえる */
 .look-buttons .look {
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
   gap: 8px;
 }
 
 .look-buttons .look.selected {
-  border: 2px solid var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--pick);
 }
 
 .look-chip {
@@ -2738,13 +2805,13 @@ button.template.primary small {
   color: var(--accent-text);
 }
 
+/* 2026-12-27 伝わるデザイン: 点線のわくをやめた(押せるボタンのように見え、わくが多くなる)。
+   文だけにして、下のボタンと左をそろえる */
 .top-empty {
   margin: 0;
-  padding: 16px 18px;
-  background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--r);
-  line-height: 1.6;
+  padding: 4px 0;
+  color: var(--muted);
+  line-height: 1.7;
 }
 
 /* 作り方(押せないので、ボタンに見えないよう わくをつけない) */
@@ -3197,10 +3264,17 @@ button.template.primary small {
     flex-basis: 60%;
   }
 
-  /* 絵の道具は2段にならべる(8つ全部が見える。たて向きは高さに余裕がある) */
+  /* 絵の道具は折り返して全部見せる(たて向きは高さに余裕がある)。
+     2026-12-27 伝わるデザイン: まん中よせだと行ごとに左はしがずれるので、左にそろえる。
+     3D の絵の道具は同じはばのマスにならべる(9つが 3×3 にそろう) */
   .sk-toolbar {
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
+  }
+
+  .sketch-editor:not(.draft-editor) > .sk-toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   }
 
   .sk-toolbar.more-left,
@@ -3379,11 +3453,14 @@ button.template.primary small {
 
 /* ---- このアプリについて・新しい版の帯(2026-11-23) ---- */
 
+/* 2026-12-27 伝わるデザイン: 項目の中の行間(1.5)より、項目どうしの間(12px)を広くして、
+   どこからどこまでが1つの項目か分かるようにする */
 .about-list {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 12px;
+  gap: 12px 14px;
   margin: 0 0 12px;
+  line-height: 1.5;
 }
 
 .about-list dt {
@@ -3604,6 +3681,42 @@ button.template.primary small {
 }
 
 /* 用紙と縮尺の画面 */
+/* 2026-12-27 伝わるデザイン: 広い画面では 2列にする(縦1列だと iPad の横向きで下が切れ、
+   表題欄のチェックと「この用紙でかく」が重なっていた)。左に用紙、右に縮尺 */
+@media (min-width: 760px) {
+  .dialog.paper-dialog {
+    width: min(720px, calc(100% - 24px));
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    grid-template-areas:
+      "head head"
+      "warn warn"
+      "name scale"
+      "orient scale"
+      "sheet scale"
+      "check scale"
+      "note note"
+      "act act";
+    align-content: start;
+  }
+
+  .paper-dialog > h3 { grid-area: head; }
+  .paper-dialog > .paper-warning { grid-area: warn; }
+  .paper-dialog > .paper-name { grid-area: name; }
+  .paper-dialog > .paper-orient { grid-area: orient; }
+  .paper-dialog > .paper-sheet { grid-area: sheet; }
+  .paper-dialog > .paper-title-block { grid-area: check; align-self: start; }
+  .paper-dialog > .paper-scale { grid-area: scale; }
+  .paper-dialog > .paper-note { grid-area: note; }
+  .paper-dialog > .dialog-actions { grid-area: act; }
+
+  /* grid の中では余白が重ならないので、下だけにつける */
+  .dialog.paper-dialog .field {
+    margin: 0 0 14px;
+  }
+}
+
 .scale-list {
   display: grid;
   gap: 6px;
