@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 技術科　岡田
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -507,9 +507,16 @@ export function Viewer3D({ mesh, sketches, picking, onPick, onMessage, edgePick,
     <div className="viewer3d">
       {showHowTo && (
         <div className="howto" role="note" data-testid="howto-3d">
-          {mouseFirst
-            ? "ドラッグでまわす ・ 右かホイールを押してドラッグで動かす ・ ホイールで大きくする"
-            : "1本指でまわす ・ 2本指で動かす ・ つまんで大きくする"}
+          {/* 2026-12-27 伝わるデザイン: 1つの操作の説明が行の途中で切れないよう、操作ごとに まとめる */}
+          {(mouseFirst
+            ? ["ドラッグでまわす", "右かホイールを押してドラッグで動かす", "ホイールで大きくする"]
+            : ["1本指でまわす", "2本指で動かす", "つまんで大きくする"]
+          ).map((t, i) => (
+            <Fragment key={t}>
+              {i > 0 && " ・ "}
+              <span className="howto-item">{t}</span>
+            </Fragment>
+          ))}
         </div>
       )}
       <div className="viewer3d-canvas" ref={hostRef} data-testid="viewer-3d" />

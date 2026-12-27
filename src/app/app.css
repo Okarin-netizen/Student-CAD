@@ -74,6 +74,18 @@
   box-sizing: border-box;
 }
 
+/* 2026-12-27 伝わるデザイン: 日本語の文を ことばの切れ目で折り返し、最後の行に1〜2字だけ残さない。
+   (Chrome・Chromebook は auto-phrase で文節ごと、iPad は pretty だけ効く。ボタンはもとから1行) */
+body {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 操作の説明は、1つの操作の中で折り返さない(3D の「ドラッグでまわす」など) */
+.howto-item {
+  white-space: nowrap;
+}
+
 html,
 body,
 #root {
@@ -501,6 +513,22 @@ button.danger:disabled {
 
 .dialog h3 {
   margin: 0 0 12px;
+}
+
+/* 2026-12-27 伝わるデザイン: ダイアログの項目は「名前と入れる所」を近く、項目どうしを離す
+   (前は どちらも 4〜8px で、名前が上の項目のものにも見えた) */
+.dialog .field {
+  margin: 14px 0;
+}
+
+.dialog h3 + .field {
+  margin-top: 0;
+}
+
+/* 項目が多いダイアログ(用紙と縮尺など)は、画面に入らないときだけ中をスクロールする */
+.dialog {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
 }
 
 .dialog-actions {
@@ -2738,13 +2766,13 @@ button.template.primary small {
   color: var(--accent-text);
 }
 
+/* 2026-12-27 伝わるデザイン: 点線のわくをやめた(押せるボタンのように見え、わくが多くなる)。
+   文だけにして、下のボタンと左をそろえる */
 .top-empty {
   margin: 0;
-  padding: 16px 18px;
-  background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--r);
-  line-height: 1.6;
+  padding: 4px 0;
+  color: var(--muted);
+  line-height: 1.7;
 }
 
 /* 作り方(押せないので、ボタンに見えないよう わくをつけない) */
@@ -3197,10 +3225,17 @@ button.template.primary small {
     flex-basis: 60%;
   }
 
-  /* 絵の道具は2段にならべる(8つ全部が見える。たて向きは高さに余裕がある) */
+  /* 絵の道具は折り返して全部見せる(たて向きは高さに余裕がある)。
+     2026-12-27 伝わるデザイン: まん中よせだと行ごとに左はしがずれるので、左にそろえる。
+     3D の絵の道具は同じはばのマスにならべる(9つが 3×3 にそろう) */
   .sk-toolbar {
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
+  }
+
+  .sketch-editor:not(.draft-editor) > .sk-toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   }
 
   .sk-toolbar.more-left,
@@ -3604,6 +3639,42 @@ button.template.primary small {
 }
 
 /* 用紙と縮尺の画面 */
+/* 2026-12-27 伝わるデザイン: 広い画面では 2列にする(縦1列だと iPad の横向きで下が切れ、
+   表題欄のチェックと「この用紙でかく」が重なっていた)。左に用紙、右に縮尺 */
+@media (min-width: 760px) {
+  .dialog.paper-dialog {
+    width: min(720px, calc(100% - 24px));
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    grid-template-areas:
+      "head head"
+      "warn warn"
+      "name scale"
+      "orient scale"
+      "sheet scale"
+      "check scale"
+      "note note"
+      "act act";
+    align-content: start;
+  }
+
+  .paper-dialog > h3 { grid-area: head; }
+  .paper-dialog > .paper-warning { grid-area: warn; }
+  .paper-dialog > .paper-name { grid-area: name; }
+  .paper-dialog > .paper-orient { grid-area: orient; }
+  .paper-dialog > .paper-sheet { grid-area: sheet; }
+  .paper-dialog > .paper-title-block { grid-area: check; align-self: start; }
+  .paper-dialog > .paper-scale { grid-area: scale; }
+  .paper-dialog > .paper-note { grid-area: note; }
+  .paper-dialog > .dialog-actions { grid-area: act; }
+
+  /* grid の中では余白が重ならないので、下だけにつける */
+  .dialog.paper-dialog .field {
+    margin: 0 0 14px;
+  }
+}
+
 .scale-list {
   display: grid;
   gap: 6px;

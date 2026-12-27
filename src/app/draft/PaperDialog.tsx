@@ -49,14 +49,14 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
     <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="dialog paper-dialog" role="dialog" aria-label={title} data-testid="draft-paper-dialog">
         <h3>{title}</h3>
-        {warning && <p className="panel-warning">{warning}</p>}
+        {warning && <p className="panel-warning paper-warning">{warning}</p>}
         {askName && (
-          <label className="field">
+          <label className="field paper-name">
             <span>図面の名前</span>
             <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} data-testid="draft-name-input" />
           </label>
         )}
-        <div className="field">
+        <div className="field paper-orient">
           <span>用紙(A4)の向き</span>
           <div className="segmented" role="radiogroup">
             {(["landscape", "portrait"] as const).map((o) => (
@@ -66,7 +66,7 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
             ))}
           </div>
         </div>
-        <div className="field">
+        <div className="field paper-scale">
           <span>縮尺(用紙 : 実物)</span>
           <div className="scale-list" role="radiogroup">
             {SCALES.map((s) => {
@@ -79,7 +79,7 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
             })}
           </div>
         </div>
-        <div className="field">
+        <div className="field paper-sheet">
           <span>マス目</span>
           <div className="segmented" role="radiogroup">
             {SHEETS.map((m) => (
@@ -90,11 +90,11 @@ export function PaperDialog({ title, okText, initial, askName, warning, onOk, on
           </div>
           <small className="muted">{SHEETS.find((m) => m.id === sheet)?.use}</small>
         </div>
-        <label className="check">
+        <label className="check paper-title-block">
           <input type="checkbox" checked={titleBlock} onChange={(e) => setTitleBlock(e.target.checked)} data-testid="draft-title-block" />
           表題欄をつける(図面の名前・尺度・学籍番号と氏名・日付)
         </label>
-        <p className="muted">寸法は いつも実物の mm で入れます。縮尺を変えても、かいた形の大きさ(mm)は変わりません。</p>
+        <p className="muted paper-note">寸法は いつも実物の mm で入れます。縮尺を変えても、かいた形の大きさ(mm)は変わりません。</p>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel} data-testid="draft-paper-cancel">
             やめる
