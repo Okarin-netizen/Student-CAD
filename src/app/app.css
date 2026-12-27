@@ -81,6 +81,19 @@ body {
   text-wrap: pretty;
 }
 
+/* 2026-12-27 伝わるデザイン: ダイアログ・パネルの説明文は行間を 0.6 文字ぶんあける
+   (前は ふつうの行間 1.2 ほどで、2行以上の説明が つまって読みにくかった) */
+.dialog p,
+.panel p,
+.dialog .muted,
+.panel .muted {
+  line-height: 1.6;
+}
+
+.export-menu small {
+  line-height: 1.45;
+}
+
 /* 操作の説明は、1つの操作の中で折り返さない(3D の「ドラッグでまわす」など) */
 .howto-item {
   white-space: nowrap;
@@ -668,6 +681,12 @@ button.danger:disabled {
   padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
 
+/* 2026-12-27 伝わるデザイン: 2D製図の下のバーで、「線の種類」と、道具ごとの切りかえ(寸法の向きなど)を
+   余白で分ける(前は同じ間かくで ならび、ひと続きに見えた) */
+.draft-actions .kind-btn + :not(.kind-btn) {
+  margin-left: 16px;
+}
+
 .sk-actions-title {
   color: var(--muted);
   font-size: 0.9rem;
@@ -863,6 +882,8 @@ button.danger:disabled {
   padding: 8px 12px;
   font-size: 0.9rem;
   max-width: 560px;
+  /* 2026-12-27 伝わるデザイン: 2行になる説明が つまらないよう、行間をあける */
+  line-height: 1.5;
   pointer-events: none !important;
 }
 
@@ -3432,11 +3453,14 @@ button.template.primary small {
 
 /* ---- このアプリについて・新しい版の帯(2026-11-23) ---- */
 
+/* 2026-12-27 伝わるデザイン: 項目の中の行間(1.5)より、項目どうしの間(12px)を広くして、
+   どこからどこまでが1つの項目か分かるようにする */
 .about-list {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 12px;
+  gap: 12px 14px;
   margin: 0 0 12px;
+  line-height: 1.5;
 }
 
 .about-list dt {
