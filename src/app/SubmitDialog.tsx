@@ -98,6 +98,8 @@ export function SubmitDialog({ client, doc, checks, measure, onClose }: Props) {
             このまま提出することもできます。
           </div>
         )}
+        {/* 2026-12-27 伝わるデザイン: なぜ押せないかの説明は、ボタンより先(上)に読めるようにする */}
+        {missing && <p className="muted">学籍番号(4けた)と氏名を入れてください。図面と同じものが使われ、次からは覚えています</p>}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             やめる
@@ -106,7 +108,6 @@ export function SubmitDialog({ client, doc, checks, measure, onClose }: Props) {
             {working ? "作っています…" : "提出用ファイルを作る"}
           </button>
         </div>
-        {missing && <p className="muted">学籍番号(4けた)と氏名を入れてください。図面と同じものが使われ、次からは覚えています</p>}
       </div>
     </div>
   );

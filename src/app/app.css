@@ -290,6 +290,11 @@ button.danger:disabled {
   margin: 6px;
 }
 
+/* ダイアログの中では、上の説明文と左はしをそろえる(2026-12-27) */
+.dialog .tree-empty {
+  margin: 6px 0;
+}
+
 .tree ol {
   list-style: none;
   margin: 0;
@@ -1420,6 +1425,13 @@ button.danger:disabled {
   font-weight: 400;
 }
 
+/* 2026-12-27 伝わるデザイン: アイコンと名前の間をそろえてあける */
+.export-menu strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ---- フェーズ3: 課題・提出・作り方の再生 ---- */
 
 .file-menu {
@@ -1435,6 +1447,7 @@ button.danger:disabled {
 .file-menu button {
   flex-direction: row;
   align-items: center; /* 文字をボタンのたての真ん中に */
+  gap: 8px; /* 2026-12-27 アイコンと名前がくっついていたので離す */
 }
 
 /* 課題カード(3D の右上) */
@@ -1632,14 +1645,19 @@ button.danger:disabled {
   margin-bottom: 6px;
 }
 
+/* 2026-12-27 伝わるデザイン: 色の丸と名前がくっついていたので、flex にして間をあける。
+   えらんだ時の見た目は、ほかの「えらぶボタン」(.segmented .active)とそろえる */
 .look-buttons .look {
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
   gap: 8px;
 }
 
 .look-buttons .look.selected {
-  border: 2px solid var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--pick);
 }
 
 .look-chip {
